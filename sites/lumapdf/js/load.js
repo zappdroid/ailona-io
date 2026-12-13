@@ -181,7 +181,7 @@ export async function textItems(page) {
     const upright = Math.abs(t[1]) < 1e-3 && Math.abs(t[2]) < 1e-3 && t[0] > 0;
     const style = tc.styles[it.fontName] || {};
     items.push({
-      str: it.str, x: t[4], y: t[5] - fh, w: it.width, h: fh * 1.15, size: fh, upright,
+      str: it.str, x: t[4], y: t[5] - fh, w: it.width, h: fh * 1.15, size: fh, upright, fontName: it.fontName,
       family: /mono|courier/i.test(style.fontFamily + it.fontName) ? 'Courier' : /serif/i.test(style.fontFamily || '') && !/sans/i.test(style.fontFamily || '') ? 'Times' : 'Helvetica',
       bold: /bold|black|heavy|semibold/i.test(it.fontName + (style.fontFamily || '')),
     });

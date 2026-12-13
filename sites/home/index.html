@@ -28,14 +28,14 @@
                outline: none; -webkit-tap-highlight-color: transparent; }
   .node-link:focus-visible { box-shadow: 0 0 0 2px rgba(95, 246, 236, .55); }
   .hero .ai-nav-fixed { top: clamp(30px, 3.4vw, 50px); left: clamp(36px, 3.9vw, 66px); }
-  .hero .ai-nav > button { font-size: clamp(22px, 2.1vw, 34px); letter-spacing: 2px; }
+  .hero .ai-home { font-size: clamp(22px, 2.1vw, 34px); letter-spacing: 2px; }
   .capture .ai-nav { display: none; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
 </head>
 <body>
 <header class="hero" id="hero">
-  <div data-ailona-nav data-fixed></div>
+  <div data-ailona-nav data-fixed data-context="home"></div>
   <h1 class="sr">ailona.io — choose your tool: LumaPixel, LumaMotion, LumaPDF, LumaMonitor</h1>
   <canvas id="net" aria-hidden="true"></canvas>
   <nav id="tools" aria-label="ailona tools"></nav>
@@ -57,7 +57,8 @@ const params   = new URLSearchParams(location.search);
 const CAPTURE  = params.has("capture");          // deterministic render mode for video/GIF export
 if (CAPTURE) document.documentElement.classList.add("capture");
 const LOOP     = 16;                              // seconds — every drift is periodic in this, so loops are seamless
-const BEAT     = 0.92;                            // heartbeat period (s) ≈ 65 bpm
+const BEAT     = 4;                               // hover heartbeat repeats every 4 s
+const SLOW     = 1.8;                             // each pulse plays 1.8× slower than a resting heartbeat
 const VW = 1920, VH = 1080;                       // virtual scene size
 const TAU = Math.PI * 2;
 const AQUA = [95, 246, 236], CORAL = [255, 138, 104], SILVER = [214, 222, 248];
@@ -80,7 +81,7 @@ const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 /* ---------- heartbeat: soft "lub-dub" ---------- */
 function beat(tb) {
   if (tb < 0) return 0;
-  const x = tb % BEAT;
+  const x = (tb % BEAT) / SLOW;
   const lub = Math.exp(-(((x - 0.13) / 0.085) ** 2));
   const dub = 0.6 * Math.exp(-(((x - 0.37) / 0.095) ** 2));
   return lub + dub;
@@ -287,7 +288,7 @@ function frame(t, dt) {
     const hit = Math.max(30, 26 * s * 1.9);
     const want = (Math.hypot(pointer.x - sx, pointer.y - sy) < hit || b.focus) ? 1 : 0;
     if (want && b.h < 0.02) b.tb = 0;
-    b.h += (want - b.h) * Math.min(1, dt * (want ? 7 : 3.5));
+    b.h += (want - b.h) * Math.min(1, dt * (want ? 3.2 : 2.2));
     b.tb += dt;
   });
   if (!CAPTURE) canvas.style.cursor = buttons.some(b => b.h > .5 && !b.focus) ? "pointer" : "default";
@@ -299,7 +300,7 @@ function frame(t, dt) {
     for (const b of buttons) {
       if (b.h < .001) continue;
       const dx = x - b.bx, dy = y - b.by, d = Math.hypot(dx, dy);
-      const local = beat(b.tb - d / 1150) * b.h;
+      const local = beat(b.tb - d / 1150 * SLOW) * b.h;
       n.pulse += local * Math.exp(-d / 650);
       if (n === b || d < 1) continue;
       const push = 28 * local * Math.exp(-d / 560) * (d / (d + 90));
@@ -351,7 +352,7 @@ function frame(t, dt) {
   ctx.globalCompositeOperation = "lighter";
   for (const btn of buttons) {
     if (btn.h < .02) continue;
-    const cycle = btn.tb % BEAT, beatNo = Math.floor(btn.tb / BEAT);
+    const cycle = (btn.tb % BEAT) / SLOW, beatNo = Math.floor(btn.tb / BEAT);
     if (btn.tb < 0) continue;
     for (const e of edges) {
       const ra = btn.ring.get(e.a), rb = btn.ring.get(e.b);
@@ -423,7 +424,7 @@ function drawHub(b, t, ph) {
   ctx.globalAlpha = .45 + .15 * idle + .45 * b.h; ctx.drawImage(SPR.aquaHalo, x - H, y - H, H * 2, H * 2);
   // ripple rings on each beat
   if (b.h > .02 && b.tb > 0) {
-    const c = b.tb % BEAT;
+    const c = (b.tb % BEAT) / SLOW;
     for (const [off, amp] of [[.1, 1], [.34, .6]]) {
       const p = (c - off) / .75; if (p < 0 || p > 1) continue;
       ctx.globalAlpha = b.h * amp * (1 - p) * .7;

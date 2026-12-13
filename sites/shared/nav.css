@@ -1,30 +1,27 @@
 /* ailona.io shared brand menu — loaded on every host from /_shared/nav.css */
-.ai-nav { position: relative; display: inline-flex; font-family: "Space Grotesk", system-ui, sans-serif; z-index: 100; }
-.ai-nav-fixed { position: fixed; top: 22px; left: 28px; }
-.ai-nav > button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px 8px 10px; margin: -8px 0 0 -10px; border: 1px solid transparent; border-radius: 12px;
-  background: transparent; color: #f2fbfb; font: 600 21px/1 "Space Grotesk", system-ui, sans-serif; letter-spacing: 1.5px; cursor: pointer; transition: background .2s, border-color .2s; }
-.ai-nav > button b { font-weight: 600; }
-.ai-nav > button span { color: #5ff6ec; font-weight: 400; }
-.ai-nav > button svg { width: 14px; height: 14px; opacity: .6; transition: transform .25s, opacity .2s; }
-.ai-nav:hover > button, .ai-nav.open > button, .ai-nav > button:focus-visible { background: rgba(95,246,236,.07); border-color: rgba(95,246,236,.25); outline: none; }
-.ai-nav:hover > button svg, .ai-nav.open > button svg { transform: rotate(180deg); opacity: 1; }
-.ai-nav.compact > button { font-size: 15px; padding: 6px 8px; margin: 0; letter-spacing: 1px; }
-.ai-menu { position: absolute; top: calc(100% + 6px); left: -10px; min-width: 300px; padding: 8px; border-radius: 16px;
-  background: rgba(10, 14, 26, .86); border: 1px solid rgba(95,246,236,.18); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
-  box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.02) inset, 0 0 40px rgba(95,246,236,.08);
+.ai-nav { position: relative; display: inline-flex; align-items: center; gap: 2px; font-family: "Space Grotesk", system-ui, sans-serif; z-index: 100;
+  padding: 6px 4px 6px 10px; margin: -6px 0 0 -10px; border: 1px solid transparent; border-radius: 12px; transition: background .2s, border-color .2s; }
+.ai-nav-fixed { position: fixed; top: 22px; left: 28px; margin: 0; }
+.ai-home { color: #f2fbfb; text-decoration: none; font: 600 21px/1 "Space Grotesk", system-ui, sans-serif; letter-spacing: 1.5px; white-space: nowrap; }
+.ai-home span { color: #5ff6ec; font-weight: 400; }
+.ai-toggle { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #e8f6f7; cursor: pointer; }
+.ai-toggle svg { width: 14px; height: 14px; opacity: .55; transition: transform .25s, opacity .2s; }
+.ai-nav:hover, .ai-nav.open, .ai-nav:focus-within { background: rgba(95,246,236,.06); border-color: rgba(95,246,236,.22); }
+.ai-nav:hover .ai-toggle svg, .ai-nav.open .ai-toggle svg { transform: rotate(180deg); opacity: 1; }
+.ai-toggle:focus-visible, .ai-home:focus-visible { outline: 2px solid rgba(95,246,236,.6); outline-offset: 2px; }
+.ai-nav.compact { padding: 4px 2px 4px 8px; margin: 0; }
+.ai-nav.compact .ai-home { font-size: 15px; letter-spacing: 1px; }
+.ai-menu { position: absolute; top: calc(100% + 8px); left: 0; min-width: 200px; padding: 8px; border-radius: 14px;
+  background: rgba(10, 14, 26, .88); border: 1px solid rgba(95,246,236,.18); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 36px rgba(95,246,236,.07);
   opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity .18s, transform .18s, visibility 0s .18s; }
-.ai-menu::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; } /* hover bridge */
-.ai-nav:hover .ai-menu, .ai-nav.open .ai-menu, .ai-nav:focus-within .ai-menu { opacity: 1; visibility: visible; transform: none; transition: opacity .18s, transform .18s; }
-.ai-menu a { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: #e8f6f7; text-decoration: none; font-size: 14.5px; font-weight: 500; letter-spacing: .2px; }
-.ai-menu a:hover, .ai-menu a:focus-visible { background: rgba(95,246,236,.09); outline: none; }
-.ai-menu a i { width: 8px; height: 8px; border-radius: 50%; background: #5ff6ec; box-shadow: 0 0 10px rgba(95,246,236,.8); flex: none; }
-.ai-menu a small { margin-left: auto; white-space: nowrap; padding-left: 12px; color: rgba(200,236,238,.5); font-size: 12px; font-weight: 400; }
-.ai-menu .ai-sub { margin: 2px 0 4px 18px; padding-left: 10px; border-left: 1px solid rgba(95,246,236,.18); }
-.ai-menu .ai-sub a { padding: 8px 10px; font-size: 13.5px; }
-.ai-menu .ai-sub a i { width: 6px; height: 6px; background: #ff8a68; box-shadow: 0 0 8px rgba(255,138,104,.7); }
-.ai-menu .ai-sub a[aria-current="page"] { color: #5ff6ec; }
-.ai-menu hr { border: 0; border-top: 1px solid rgba(255,255,255,.07); margin: 6px 4px; }
-[data-theme="light"] .ai-nav > button { color: #151a24; }
-[data-theme="light"] .ai-nav > button span { color: #0f9f98; }
-@media (max-width: 600px) { .ai-nav-fixed { top: 16px; left: 18px; } .ai-nav > button { font-size: 18px; } }
-@media (prefers-reduced-motion: reduce) { .ai-menu, .ai-nav > button svg { transition: none; } }
+.ai-menu::before { content: ""; position: absolute; left: 0; right: 0; top: -12px; height: 12px; } /* hover bridge */
+.ai-nav:hover .ai-menu, .ai-nav.open .ai-menu { opacity: 1; visibility: visible; transform: none; transition: opacity .18s, transform .18s; }
+.ai-menu a { display: block; padding: 9px 12px; border-radius: 9px; color: #e8f6f7; text-decoration: none; font-size: 15px; font-weight: 500; letter-spacing: .3px; }
+.ai-menu a:hover, .ai-menu a:focus-visible { background: rgba(95,246,236,.08); color: #5ff6ec; outline: none; }
+.ai-menu a[aria-current="page"] { color: #5ff6ec; }
+.ai-label { margin: 8px 12px 4px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.07); font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: rgba(200,236,238,.5); }
+[data-theme="light"] .ai-home, [data-theme="light"] .ai-toggle { color: #151a24; }
+[data-theme="light"] .ai-home span { color: #0f9f98; }
+@media (max-width: 600px) { .ai-nav-fixed { top: 16px; left: 18px; } .ai-home { font-size: 18px; } }
+@media (prefers-reduced-motion: reduce) { .ai-menu, .ai-toggle svg { transition: none; } }

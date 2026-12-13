@@ -173,7 +173,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 function drawObj(n, o) {
   const z = S.ui.zoom, W = o.w * z, H = o.h * z;
   const sel = S.ui.selection.includes(o.id);
-  n.className = `obj t-${o.type}${o.ftype ? ' f-' + o.ftype : ''}${sel ? ' sel' : ''}${S.ui.editing === o.id ? ' editing' : ''}`;
+  n.className = `obj t-${o.type}${o.orig ? ' orig' : ''}${o.editorOnly ? ' editor-only' : ''}${o.ftype ? ' f-' + o.ftype : ''}${sel ? ' sel' : ''}${S.ui.editing === o.id ? ' editing' : ''}`;
   Object.assign(n.style, { left: o.x * z + 'px', top: o.y * z + 'px', width: W + 'px', height: H + 'px', transform: o.rot ? `rotate(${o.rot}deg)` : '', opacity: o.opacity ?? 1 });
   const sig = JSON.stringify([o, z, o.type === 'text' ? resolveText(o) : 0]);
   if (n._sig === sig && !(o.type === 'text')) { ensureHandles(n, sel, o); return; }
@@ -184,8 +184,8 @@ function drawObj(n, o) {
       let tx = n.querySelector('.tx');
       if (!tx) { n.innerHTML = '<div class="tx" spellcheck="false"></div>'; tx = n.querySelector('.tx'); }
       Object.assign(tx.style, {
-        fontFamily: FONT_CSS[o.font] || FONT_CSS.Helvetica, fontSize: o.size * z + 'px', lineHeight: o.lineHeight || 1.25,
-        color: o.color, fontWeight: o.bold ? 700 : 400, fontStyle: o.italic ? 'italic' : 'normal',
+        fontFamily: (o.cssFont && o.orig && o.font === o.orig.family ? `"${o.cssFont}", ` : '') + (FONT_CSS[o.font] || FONT_CSS.Helvetica), fontSize: o.size * z + 'px', lineHeight: o.lineHeight || 1.25,
+        color: o.color, fontWeight: o.bold && !(o.cssFont && o.orig && o.bold === o.orig.bold && o.font === o.orig.family) ? 700 : 400, fontStyle: o.italic ? 'italic' : 'normal',
         textDecoration: o.underline ? 'underline' : 'none', textAlign: o.align || 'left', padding: TEXT_PAD * z + 'px',
         background: o.bg || 'transparent',
       });
@@ -382,7 +382,7 @@ export function stopEditing() {
   const n = document.querySelector(`.obj[data-id="${id}"] .tx`);
   if (n) { n.contentEditable = 'false'; n.oninput = n.onblur = null; }
   const o = objById(id);
-  if (o && !(o.text || '').trim()) {
+  if (o && !o.orig && !(o.text || '').trim()) {
     S.doc.objects = S.doc.objects.filter(x => x.id !== id && x.id !== o.cover);
     S.ui.selection = S.ui.selection.filter(x => x !== id);
   }
@@ -392,6 +392,7 @@ export function fitTextHeight(o, n) {
   n = n || document.querySelector(`.obj[data-id="${o.id}"] .tx`); if (!n) return;
   const h = n.scrollHeight / S.ui.zoom;
   if (Math.abs(h - o.h) > 0.5) { o.h = h; n.parentElement.style.height = h * S.ui.zoom + 'px'; }
+  if (o.orig) { const w = Math.max(8, n.scrollWidth / S.ui.zoom); if (Math.abs(w - o.w) > 0.5) { o.w = w; n.parentElement.style.width = w * S.ui.zoom + 'px'; } }
 }
 export function fitAllText() { S.doc.objects.forEach(o => o.type === 'text' && fitTextHeight(o)); }
 
@@ -648,14 +649,39 @@ async function editExistingText(page, pt) {
   const items = await textItems(page);
   const it = items.find(t => pt.x >= t.x - 1 && pt.x <= t.x + t.w + 1 && pt.y >= t.y - 1 && pt.y <= t.y + t.h + 1);
   if (!it) { hooks.toast('Click directly on a line of text in the PDF.'); return; }
-  if (!it.upright) { hooks.toast('That text is rotated; cover it with Whiteout and add new text instead.'); return; }
-  const cover = { id: uid(), page: page.id, type: 'whiteout', color: '#ffffff', x: it.x - 1.5, y: it.y - it.size * 0.05, w: it.w + 3 + it.size * 0.25, h: it.h + it.size * 0.05, rot: 0, opacity: 1, locked: true };
+  if (!it.upright) { hooks.toast("Rotated text can't be edited yet. Cover it with Whiteout and add new text instead."); return; }
+  const v = page.view;
+  const rect = [it.x + v[0], v[3] - (it.y + it.h), it.x + it.w + v[0], v[3] - it.y].map(n => +n.toFixed(2));
+  // Already editing this run? Reopen that edit instead of stacking a second one.
+  const prev = S.doc.objects.find(o => o.orig && o.orig.src === page.src && o.orig.idx === page.idx && o.page === page.id && o.orig.rect.every((n, i) => Math.abs(n - rect[i]) < 0.5));
+  if (prev) { startEditing(prev.id); return; }
+  // Editor-only cover hides the old pixels on screen; the real text is replaced on the server when saving.
+  const cy = it.y - it.size * 0.08, cb = it.y + it.size * 1.32;     // ascenders to descenders
+  const cover = { id: uid(), page: page.id, type: 'whiteout', color: '#ffffff', x: it.x - 1.5, y: cy, w: it.w + 3 + it.size * 0.25, h: cb - cy, rot: 0, opacity: 1, locked: true, editorOnly: true };
+  const color = sampleInk(page, it);
   S.doc.objects.push(cover);
   const lh = 1.2, s = it.size, m = FONT_METRICS[it.family] || FONT_METRICS.Helvetica;
   const baseline = it.y + s;   // text item top = baseline - font height
+  const x = it.x - TEXT_PAD, y = baseline - TEXT_PAD - (lh * s - (m.asc + m.desc) * s) / 2 - m.asc * s;
   createText(page, { x: 0, y: 0 }, {
-    text: it.str, font: it.family, size: +s.toFixed(2), color: '#000000', bold: it.bold, italic: false, underline: false, align: 'left', lineHeight: lh, rot: 0,
-    x: it.x - TEXT_PAD, y: baseline - TEXT_PAD - (lh * s - (m.asc + m.desc) * s) / 2 - m.asc * s,
-    w: it.w + TEXT_PAD * 2 + s * 1.5, h: lh * s + TEXT_PAD * 2, cover: cover.id,
+    text: it.str, font: it.family, size: +s.toFixed(2), color, bold: it.bold, cssFont: it.fontName, italic: false, underline: false, align: 'left', lineHeight: lh, rot: 0,
+    x, y, w: it.w + TEXT_PAD * 2, h: lh * s + TEXT_PAD * 2, cover: cover.id,
+    orig: { src: page.src, idx: page.idx, rect, text: it.str, x, y, size: +s.toFixed(2), family: it.family, bold: it.bold, color },
   });
+}
+
+// Colour of a text run, read from the rendered page (pdf.js text content has no colour).
+function sampleInk(page, it) {
+  try {
+    if (displayRot(page) !== 0) return '#000000';
+    const c = pageEls.get(page.id)?.querySelector('canvas.pc'); if (!c || !c.width) return '#000000';
+    const k = c.width / page.w;
+    const x0 = Math.max(0, Math.floor(it.x * k)), y0 = Math.max(0, Math.floor((it.y + it.size * 0.15) * k));
+    const w = Math.max(1, Math.min(c.width - x0, Math.ceil(it.w * k))), h = Math.max(1, Math.min(c.height - y0, Math.ceil(it.size * 0.8 * k)));
+    const d = c.getContext('2d').getImageData(x0, y0, w, h).data;
+    let best = 0, bi = -1;
+    for (let i = 0; i < d.length; i += 4) { const dist = (255 - d[i]) + (255 - d[i + 1]) + (255 - d[i + 2]); if (dist > best) { best = dist; bi = i; } }
+    if (bi < 0 || best < 60) return '#000000';
+    return '#' + [d[bi], d[bi + 1], d[bi + 2]].map(v => (v < 24 ? 0 : v).toString(16).padStart(2, '0')).join('');
+  } catch { return '#000000'; }
 }

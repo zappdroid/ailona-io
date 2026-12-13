@@ -6,7 +6,7 @@ import {
   PDFName, PDFString, PDFHexString, PDFTextField, PDFCheckBox, PDFRadioGroup, PDFDropdown, PDFOptionList,
 } from '../vendor/pdf-lib.esm.min.js';
 import { zipSync } from '../vendor/fflate.js';
-import { S, displayRot, resolveText } from './state.js';
+import { S, displayRot, resolveText, pageById } from './state.js';
 import { openPdfProxy, pdfjsLib } from './load.js';
 import { TEXT_PAD, FONT_METRICS, arrowHead } from './viewer.js';
 
@@ -28,19 +28,77 @@ const FONT_KEYS = {
 
 export class ExportError extends Error {}
 
-export async function buildPdf({ flattenForms = false, onProgress = () => {} } = {}) {
+// ---------- original-text edits: done on the LumaPDF server (PyMuPDF) ----------
+// The server removes the original characters from the page content and writes the new text in the
+// document's own font (or the closest installed match). Everything else is still done here.
+const EDIT_API = '/api/pdf/edit-text';
+function collectTextEdits() {
+  const groups = new Map();
+  for (const o of S.doc.objects) {
+    if (o.type !== 'text' || !o.orig) continue;
+    const p = pageById(o.page); if (!p || p.src !== o.orig.src) continue;
+    const g = groups.get(o.orig.src) || new Map(); groups.set(o.orig.src, g);
+    const key = o.orig.idx + ':' + o.orig.rect.join(',');
+    if (g.has(key)) continue;                      // duplicated pages share one source page
+    const moved = Math.abs(o.x - o.orig.x) > 0.3 || Math.abs(o.y - o.orig.y) > 0.3;
+    let baseline = null;
+    if (moved) {
+      const s = o.size, L = s * (o.lineHeight || 1.2), m = FONT_METRICS[o.font] || FONT_METRICS.Helvetica;
+      const bx = o.x + TEXT_PAD, by = o.y + TEXT_PAD + (L - (m.asc + m.desc) * s) / 2 + m.asc * s;
+      baseline = [bx + p.view[0], p.view[3] - by];
+    }
+    g.set(key, {
+      page: o.orig.idx, rect: o.orig.rect, text: o.text || '', baseline, lineHeight: o.lineHeight || 1.2,
+      size: Math.abs(o.size - o.orig.size) > 0.05 ? o.size : null,
+      color: (o.color || '').toLowerCase() !== (o.orig.color || '#000000') ? o.color : null,
+      font: o.font !== o.orig.family ? o.font : null,
+      bold: !!o.bold !== !!o.orig.bold ? !!o.bold : null,
+      italic: o.italic ? true : null,
+    });
+  }
+  return groups;
+}
+async function applyTextEdits(info) {
+  const out = new Map();
+  for (const [src, g] of collectTextEdits()) {
+    try {
+      const fd = new FormData();
+      fd.append('file', new Blob([S.sources.get(src).bytes], { type: 'application/pdf' }), 'document.pdf');
+      fd.append('edits', JSON.stringify([...g.values()]));
+      const r = await fetch(EDIT_API, { method: 'POST', body: fd });
+      if (!r.ok || !/pdf/.test(r.headers.get('content-type') || '')) throw new Error('server ' + r.status);
+      out.set(src, new Uint8Array(await r.arrayBuffer()));
+      info.fontFallbacks += +(r.headers.get('X-LumaPDF-Fallback') || 0);
+      info.missed += +(r.headers.get('X-LumaPDF-Missed') || 0);
+      info.edited += g.size;
+    } catch (e) { console.warn('text edit server', e); info.failed.add(src); }
+  }
+  return out;
+}
+
+export async function buildPdf({ flattenForms = false, onProgress = () => {}, onInfo = () => {} } = {}) {
   const pages = S.doc.pages;
   if (!pages.length) throw new ExportError('The document has no pages.');
   for (const p of pages) {
     const src = p.src && S.sources.get(p.src);
     if (src && src.encrypted) throw new ExportError('This PDF is password-protected. LumaPDF can show it, but saving changes needs the protection removed first.');
   }
+  const info = { edited: 0, fontFallbacks: 0, missed: 0, failed: new Set() };
+  const edited = await applyTextEdits(info);
+  onInfo(info);
+  const bytesOf = id => edited.get(id) || S.sources.get(id).bytes;
+  const proxies = new Map();
+  const proxyOf = async id => {                    // pdf.js view of the (possibly server-edited) source
+    if (!edited.has(id)) return S.sources.get(id).pdf;
+    if (!proxies.has(id)) proxies.set(id, (await openPdfProxy(edited.get(id), false)).pdf);
+    return proxies.get(id);
+  };
   const primary = [...S.sources.values()].find(s => s.primary && !s.encrypted);
-  const doc = primary ? await PDFDocument.load(primary.bytes, { updateMetadata: false }) : await PDFDocument.create();
+  const doc = primary ? await PDFDocument.load(bytesOf(primary.id), { updateMetadata: false }) : await PDFDocument.create();
   const original = doc.getPages();
   const others = new Map();
   const otherDoc = async id => {
-    if (!others.has(id)) others.set(id, await PDFDocument.load(S.sources.get(id).bytes, { updateMetadata: false }));
+    if (!others.has(id)) others.set(id, await PDFDocument.load(bytesOf(id), { updateMetadata: false }));
     return others.get(id);
   };
 
@@ -107,7 +165,7 @@ export async function buildPdf({ flattenForms = false, onProgress = () => {} } =
     const p = pages[i];
     const boxes = S.doc.objects.filter(o => o.page === p.id && o.type === 'redact');
     if (!boxes.length) continue;
-    const jpg = await rasterizeBase(p, boxes);
+    const jpg = await rasterizeBase(p, boxes, p.src ? await proxyOf(p.src) : null);
     const img = await doc.embedJpg(jpg);
     const fresh = PDFPage.create(doc); fresh.setSize(p.w, p.h);
     fresh.drawImage(img, { x: 0, y: 0, width: p.w, height: p.h });
@@ -129,6 +187,8 @@ export async function buildPdf({ flattenForms = false, onProgress = () => {} } =
     const p = pages[i], pg = outPages[i], org = origins[i];
     pg.setRotation(degrees(norm(displayRot(p))));
     for (const o of S.doc.objects.filter(o => o.page === p.id)) {
+      const viaServer = o.orig ? !info.failed.has(o.orig.src) : o.editorOnly ? !S.doc.objects.some(t => t.cover === o.id && t.orig && info.failed.has(t.orig.src)) : false;
+      if (viaServer) continue;                     // original-text edits were applied by the server
       try { await drawObject(doc, pg, o, org, { font, clean, embedImage, form, radioGroups, helv, outPages }); }
       catch (e) { console.warn('object failed', o.type, e); }
     }
@@ -145,17 +205,18 @@ export async function buildPdf({ flattenForms = false, onProgress = () => {} } =
 
   if (flattenForms) { try { form.flatten(); } catch (e) { console.warn('flatten', e); } }
   const bytes = await doc.save({ useObjectStreams: true });
+  proxies.forEach(p => p.destroy());
   onProgress(1);
   return bytes;
 }
 
-async function rasterizeBase(p, boxes) {
+async function rasterizeBase(p, boxes, pdf) {
   const scale = 2.5; // 180 dpi
   const c = document.createElement('canvas');
   c.width = Math.round(p.w * scale); c.height = Math.round(p.h * scale);
   const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
   if (p.src) {
-    const pg = await S.sources.get(p.src).pdf.getPage(p.idx + 1);
+    const pg = await pdf.getPage(p.idx + 1);
     const vp = pg.getViewport({ scale, rotation: 0 });
     await pg.render({ canvasContext: ctx, viewport: vp, annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
   }

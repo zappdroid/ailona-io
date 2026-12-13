@@ -32,7 +32,7 @@ try { setTheme(localStorage.getItem('lumapdf-theme') || 'dark'); } catch { setTh
 
 // ---------- home ----------
 const HOME_TOOLS = [
-  { icon: 'text', t: 'Edit PDF', d: 'Add and rewrite text, images, shapes and whiteout.', go: 'open', tab: 'edit' },
+  { icon: 'text', t: 'Edit PDF', d: 'Change the original text, add text, images, shapes and whiteout.', go: 'open', tab: 'edit' },
   { icon: 'signature', t: 'Fill & sign', d: 'Fill in form fields and place your signature.', go: 'open', tab: 'edit', tool: 'signature' },
   { icon: 'merge', t: 'Merge PDF', d: 'Combine several PDFs and images into one file.', go: 'open', tab: 'pages', multi: true },
   { icon: 'split', t: 'Split PDF', d: 'Break a PDF into parts by range or every N pages.', go: 'open', tab: 'pages', after: 'split' },
@@ -396,7 +396,13 @@ function saveBlob(bytes, name, type) {
 }
 async function build(opts = {}) {
   if (S.ui.editing) V.stopEditing();
-  try { return await busy('Building your PDF…', prog => buildPdf({ ...opts, onProgress: prog })); }
+  let info = null;
+  try {
+    const bytes = await busy('Building your PDF…', prog => buildPdf({ ...opts, onProgress: prog, onInfo: i => { info = i; } }));
+    if (info && info.failed.size) toast('The text-editing server could not be reached, so edited lines were covered and retyped instead. Try again in a moment for a true edit.', 7000);
+    else if (info && info.missed) toast(`${info.missed} edited line${info.missed === 1 ? '' : 's'} could not be matched in the original and ${info.missed === 1 ? 'was' : 'were'} left as is.`, 6000);
+    return bytes;
+  }
   catch (e) { console.error(e); toast(e instanceof ExportError ? e.message : 'Something went wrong while building the PDF. Your edits are safe; try again.', 6000); return null; }
 }
 async function download(opts) {

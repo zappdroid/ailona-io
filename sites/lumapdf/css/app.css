@@ -361,3 +361,8 @@ body.no-side .side, body.no-props .props { display: none; }
 .tcard:nth-child(3n+1) .ti { box-shadow: 0 0 18px rgba(95,246,236,.18); }
 .later { border-radius: 18px; background: rgba(255,255,255,.02); }
 @media (max-width: 900px) { .side, .props { margin: 0; border-radius: 0; } .slash, .topbar .ai-nav { display: none; } }
+
+/* editing original PDF text: no wrapping, box follows the text; the cover can't be grabbed */
+.obj.t-text.orig .tx { white-space: pre; width: max-content; min-width: 100%; }
+.obj.t-text.orig:not(.editing) .tx { outline: 1px dashed rgba(95,246,236,.55); }
+.obj.editor-only { pointer-events: none; }
