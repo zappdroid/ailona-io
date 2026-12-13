@@ -1,12 +1,12 @@
 // LumaPDF — app shell: home screen, toolbar, page sidebar, menus, shortcuts and file I/O.
-import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612140129';
-import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612140129';
-import * as V from './viewer.js?v=202612140129';
-import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612140129';
-import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf } from './export.js?v=202612140129';
-import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog } from './dialogs.js?v=202612140129';
-import { saveSession, loadSession, clearSession } from './session.js?v=202612140129';
-import { icon, hydrateIcons } from './icons.js?v=202612140129';
+import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612140139';
+import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612140139';
+import * as V from './viewer.js?v=202612140139';
+import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612140139';
+import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf } from './export.js?v=202612140139';
+import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog } from './dialogs.js?v=202612140139';
+import { saveSession, loadSession, clearSession } from './session.js?v=202612140139';
+import { icon, hydrateIcons } from './icons.js?v=202612140139';
 
 const $ = s => document.querySelector(s);
 const body = document.body;
@@ -62,6 +62,33 @@ function buildHome() {
   const drop = $('#drop');
   drop.onclick = e => { e.preventDefault(); pendingIntent = null; $('#fileOpen').accept = 'application/pdf,.pdf,image/*'; $('#fileOpen').click(); };
   drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); drop.click(); } };
+}
+// "PDF Tools" in the editor top bar: the same tools as the home page, applied to the open document
+function toolsMenu(anchor) {
+  const m = $('#menu');
+  m.innerHTML = `<div class="tmenu">${HOME_TOOLS.map((t, i) => `<button class="tcard sm" data-ht="${i}"><span class="ti">${icon(t.icon, 18)}</span><b>${t.t}</b><span>${t.d}</span></button>`).join('')}</div>`;
+  m.classList.add('tools'); m.hidden = false;
+  const r = anchor.getBoundingClientRect(), mw = m.offsetWidth;
+  m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.left)) + 'px';
+  m.style.top = r.bottom + 6 + 'px';
+  const close = () => { m.hidden = true; m.classList.remove('tools'); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', key, true); };
+  const out = e => { if (!m.contains(e.target) && !anchor.contains(e.target)) close(); };
+  const key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  setTimeout(() => { document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', key, true); });
+  m.onclick = e => { const b = e.target.closest('[data-ht]'); if (!b) return; close(); runTool(HOME_TOOLS[+b.dataset.ht]); };
+}
+async function runTool(t) {
+  if (t.go === 'blank' || t.go === 'images') {
+    const ok = await confirmBox(t.t, `This closes "${S.name}" and starts a new document. Download it first if you want to keep your changes.`, t.go === 'blank' ? 'New blank PDF' : 'Choose images');
+    if (!ok) return;
+    pendingIntent = t;
+    if (t.go === 'blank') return startBlank();
+    const inp = $('#fileOpen'); inp.value = ''; inp.accept = 'image/*'; inp.click(); return;
+  }
+  if (t.tab) setTab(t.tab);
+  setTool(t.tool || 'select');
+  if (t.multi) return runAction('pg-insert');
+  if (t.after) runAction(t.after);
 }
 async function showResume() {
   const s = await loadSession();
@@ -572,6 +599,7 @@ async function runAction(act, el) {
     case 'fitwidth': V.fit('width'); break;
     case 'fitpage': V.fit('page'); break;
     case 'zoommenu': menu(el, [50, 75, 100, 125, 150, 200, 300].map(z => ({ label: z + '%', run: () => V.setZoom(z / 100) })).concat(['-', { label: 'Fit width', icon: 'fitw', run: () => V.fit('width') }, { label: 'Fit page', icon: 'fitp', run: () => V.fit('page') }])); break;
+    case 'pdftools': toolsMenu(el); break;
     case 'search': $('#searchbar').hidden ? openSearch() : closeSearch(); break;
     case 'search-next': gotoHit(S.ui.hit + 1); break;
     case 'search-prev': gotoHit(S.ui.hit - 1); break;

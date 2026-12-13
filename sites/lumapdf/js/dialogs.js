@@ -1,7 +1,7 @@
 // Modal dialogs and pop-up menus.
-import { S, uid, commit, displayRot } from './state.js?v=202612140129';
-import { refreshObjects, FONT_CSS, TEXT_PAD, fitAllText } from './viewer.js?v=202612140129';
-import { hydrateIcons } from './icons.js?v=202612140129';
+import { S, uid, commit, displayRot } from './state.js?v=202612140139';
+import { refreshObjects, FONT_CSS, TEXT_PAD, fitAllText } from './viewer.js?v=202612140139';
+import { hydrateIcons } from './icons.js?v=202612140139';
 
 const wrap = () => document.getElementById('modalWrap');
 const box = () => document.getElementById('modal');
@@ -59,64 +59,211 @@ export function menu(anchor, items) {
 }
 
 // ---------- signature ----------
+// Strokes are kept as points and redrawn as smooth curves (quadratic segments through midpoints),
+// with width easing from pen pressure or drawing speed. Up to 3 signatures are saved in cookies:
+// drawn ones as compact delta-encoded strokes, typed ones as name + style + ink.
+const INKS = { k: ['Black', '#111111'], b: ['Blue', '#1a3fb0'], r: ['Red', '#c62828'], w: ['White', '#ffffff'] };
+const SIG_FONTS = ["'Segoe Script','Brush Script MT','Snell Roundhand',cursive", "'Bradley Hand','Comic Sans MS',cursive", "Georgia,'Times New Roman',serif"];
+const PAD_W = 500, PAD_H = 180;           // logical pad space strokes are stored in
+const SIG_MAX = 3, SIG_COOKIE = 'lpsig', COOKIE_BYTES = 3800;
+
+function drawStrokes(ctx, strokes, scale, color, base = 2.6) {
+  ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = ctx.fillStyle = color;
+  for (const s of strokes) {
+    if (!s.length) continue;
+    if (s.length === 1 || (s.length === 2 && Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) < 0.5)) {
+      ctx.beginPath(); ctx.arc(s[0][0] * scale, s[0][1] * scale, base * s[0][2] * scale / 2, 0, Math.PI * 2); ctx.fill(); continue;
+    }
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+    let from = s[0];
+    for (let i = 1; i < s.length; i++) {
+      const p = s[i], to = i < s.length - 1 ? mid(p, s[i + 1]) : p;
+      ctx.beginPath(); ctx.lineWidth = base * scale * (from[2] + p[2] + to[2]) / 3;
+      ctx.moveTo(from[0] * scale, from[1] * scale);
+      ctx.quadraticCurveTo(p[0] * scale, p[1] * scale, to[0] * scale, to[1] * scale);
+      ctx.stroke(); from = to;
+    }
+  }
+  ctx.restore();
+}
+function typedCanvas(name, font, color) {
+  const c = document.createElement('canvas'); c.width = 1400; c.height = 300;
+  const x = c.getContext('2d'); x.fillStyle = color; x.font = `italic 150px ${font}`; x.textBaseline = 'middle'; x.fillText(name, 30, 150);
+  return c;
+}
+function sigCanvas(sig, scale = 3) {
+  if (sig.t === 'type') return trim(typedCanvas(sig.name, SIG_FONTS[sig.font] || SIG_FONTS[0], INKS[sig.ink][1]));
+  const c = document.createElement('canvas'); c.width = PAD_W * scale; c.height = PAD_H * scale;
+  drawStrokes(c.getContext('2d'), sig.strokes, scale, INKS[sig.ink][1]);
+  return trim(c, 4 * scale);
+}
+
+// Douglas–Peucker on x,y (keeps width of kept points)
+function simplify(pts, eps) {
+  if (pts.length < 3) return pts.slice();
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop(); const [ax, ay] = pts[a], [bx, by] = pts[b];
+    const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1;
+    let mx = 0, mi = -1;
+    for (let i = a + 1; i < b; i++) { const d = Math.abs(dy * pts[i][0] - dx * pts[i][1] + bx * ay - by * ax) / L; if (d > mx) { mx = d; mi = i; } }
+    if (mx > eps) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+// cookie-safe varint: 64-char alphabet, 5 data bits + 1 continuation bit per char
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const putV = (out, n) => { n = n < 0 ? -n * 2 - 1 : n * 2; do { let d = n & 31; n >>>= 5; if (n) d |= 32; out.push(B64[d]); } while (n); };
+function encodeStrokes(strokes) {
+  const out = []; let px = 0, py = 0;
+  putV(out, strokes.length);
+  for (const s of strokes) {
+    putV(out, s.length);
+    for (const [x, y, w] of s) { const X = Math.round(x * 2), Y = Math.round(y * 2); putV(out, X - px); putV(out, Y - py); putV(out, Math.max(0, Math.min(15, Math.round((w - 0.35) * 10)))); px = X; py = Y; }
+  }
+  return out.join('');
+}
+function decodeStrokes(str) {
+  let i = 0; const getV = () => { let n = 0, sh = 0, d; do { d = B64.indexOf(str[i++]); if (d < 0) throw 0; n += (d & 31) * 2 ** sh; sh += 5; } while (d & 32); return n & 1 ? -(n + 1) / 2 : n / 2; };
+  const strokes = []; let px = 0, py = 0; const ns = getV();
+  for (let k = 0; k < ns; k++) { const s = [], n = getV(); for (let j = 0; j < n; j++) { px += getV(); py += getV(); s.push([px / 2, py / 2, getV() / 10 + 0.35]); } strokes.push(s); }
+  return strokes;
+}
+function sigToCookie(sig) {
+  if (sig.t === 'type') return `t.${sig.ink}.${sig.font}.${encodeURIComponent(sig.name).replace(/\./g, '%2E')}`;
+  for (const eps of [0.35, 0.6, 0.9, 1.3, 1.8, 2.5]) {
+    const v = `d.${sig.ink}.${encodeStrokes(sig.strokes.map(s => simplify(s, eps)))}`;
+    if (v.length <= COOKIE_BYTES) return v;
+  }
+  return null;
+}
+function sigFromCookie(v) {
+  try {
+    const [t, ink, a, ...rest] = v.split('.'); if (!INKS[ink]) return null;
+    if (t === 't') return { t: 'type', ink, font: +a || 0, name: decodeURIComponent(rest.join('.')) };
+    if (t === 'd') return { t: 'draw', ink, strokes: decodeStrokes(a) };
+  } catch {}
+  return null;
+}
+const readCookie = k => document.cookie.split('; ').find(c => c.startsWith(k + '='))?.slice(k.length + 1);
+const writeCookie = (k, v) => { document.cookie = `${k}=${v ?? ''}; path=/; max-age=${v == null ? 0 : 60 * 60 * 24 * 400}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`; };
+function loadSigs() { const r = []; for (let i = 0; i < SIG_MAX; i++) { const v = readCookie(SIG_COOKIE + i); const s = v && sigFromCookie(v); if (s) r.push(s); } return r; }
+function storeSigs(list) { for (let i = 0; i < SIG_MAX; i++) { const v = list[i] ? sigToCookie(list[i]) : null; writeCookie(SIG_COOKIE + i, v); } }
+function rememberSig(sig) {
+  const v = sigToCookie(sig); if (!v) return false;
+  const list = loadSigs().filter(s => sigToCookie(s) !== v);   // no duplicates
+  list.unshift(sig); storeSigs(list.slice(0, SIG_MAX)); return true;
+}
+
 export function signatureDialog() {
-  let mode = 'draw', drawn = false, upload = null;
+  let mode = 'draw', upload = null, ink = 'b';
+  let strokes = [], cur = null, redraw = () => {};
+  const saved = loadSigs();
+  const inkBtns = Object.entries(INKS).map(([k, [n, c]]) => `<button type="button" class="ink${k === ink ? ' on' : ''}" data-ink="${k}" title="${n}" aria-label="${n} ink" style="--c:${c}"></button>`).join('');
   return modal(`<h2>Add a signature</h2><p class="lead">This places an image of your signature. It is not a certificate-based digital signature.</p>
+    ${saved.length ? `<div class="sigsaved"><div class="muted sigsaved-h">Saved signatures</div><div class="sigsaved-row">${saved.map((s, i) => `<div class="sigthumb${s.ink === 'w' ? ' dark' : ''}" data-use="${i}" title="Use this signature"><canvas></canvas><button type="button" class="x" data-del="${i}" title="Forget this signature" aria-label="Forget this signature">×</button></div>`).join('')}</div></div>` : ''}
     <div class="radios" style="flex-direction:row" data-noenter>
       <label style="flex:1"><input type="radio" name="sm" value="draw" checked> Draw</label>
       <label style="flex:1"><input type="radio" name="sm" value="type"> Type</label>
       <label style="flex:1"><input type="radio" name="sm" value="upload"> Upload</label>
     </div>
-    <div id="smDraw"><canvas class="sigpad" id="pad"></canvas><div class="row" style="display:flex;justify-content:space-between;margin-top:8px"><span class="muted" style="font-size:12.5px">Sign with your mouse, finger or pen</span><button class="ghost sm" id="clear">Clear</button></div></div>
+    <div id="smDraw"><div class="sigwrap" id="padWrap"><canvas class="sigpad" id="pad"></canvas><div class="sigline"><span>×</span></div></div>
+      <div class="row" style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="muted" style="font-size:12.5px">Sign with your mouse, finger or pen</span><span style="display:flex;gap:6px"><button class="ghost sm" id="undoStroke">Undo</button><button class="ghost sm" id="clear">Clear</button></span></div></div>
     <div id="smType" hidden><label class="f">Your name<input type="text" id="sigName" placeholder="Your name"></label>
-      <label class="f">Style<select id="sigFont"><option value="'Segoe Script','Brush Script MT','Snell Roundhand',cursive">Script</option><option value="'Bradley Hand','Comic Sans MS',cursive">Handwritten</option><option value="Georgia,'Times New Roman',serif">Serif italic</option></select></label>
-      <div id="sigPreview" style="height:70px;border-radius:10px;background:#fff;color:#1a2a6c;display:grid;place-items:center;font-size:38px;font-style:italic;overflow:hidden"></div></div>
+      <label class="f">Style<select id="sigFont">${SIG_FONTS.map((f, i) => `<option value="${i}">${['Script', 'Handwritten', 'Serif italic'][i]}</option>`).join('')}</select></label>
+      <div id="sigPreview" class="sigprev"></div></div>
     <div id="smUpload" hidden><label class="f">Image of your signature (PNG with a transparent background works best)<input type="file" id="sigFile" accept="image/*"></label></div>
-    <label class="f" style="margin-top:12px">Ink color<input type="color" id="ink" value="#1a2a6c"></label>
+    <div class="inkrow" id="inkRow"><span class="muted">Ink</span><div class="inks" data-noenter>${inkBtns}</div></div>
+    <label class="chk" id="saveRow"><input type="checkbox" id="sigSave" checked> Save this signature in this browser${saved.length >= SIG_MAX ? ' (replaces the oldest of 3)' : ''}</label>
     <div class="err" id="sigErr"></div>
     <div class="actions"><button class="ghost" data-res="cancel">Cancel</button><button class="primary" data-res="ok">Place signature</button></div>`, {
-    onOpen(m) {
-      const pad = m.querySelector('#pad'); const dpr = 2;
-      pad.width = pad.clientWidth * dpr; pad.height = pad.clientHeight * dpr;
-      const c = pad.getContext('2d'); c.lineCap = c.lineJoin = 'round';
-      let last = null;
-      const pt = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr]; };
-      pad.onpointerdown = e => { pad.setPointerCapture(e.pointerId); last = pt(e); drawn = true; };
-      pad.onpointermove = e => {
-        if (!last) return; const p = pt(e);
-        c.strokeStyle = m.querySelector('#ink').value; c.lineWidth = 2.6 * dpr * (e.pressure && e.pointerType === 'pen' ? 0.5 + e.pressure : 1);
-        c.beginPath(); c.moveTo(...last); c.lineTo(...p); c.stroke(); last = p;
+    onOpen(m, close) {
+      const $ = s => m.querySelector(s);
+      const pad = $('#pad'), wrapEl = $('#padWrap');
+      const dpr = Math.min(3, Math.max(2, devicePixelRatio || 1));
+      const sx = () => pad.clientWidth / PAD_W;                       // css px per logical unit
+      const fit = () => { pad.width = Math.round(pad.clientWidth * dpr); pad.height = Math.round(pad.clientHeight * dpr); };
+      fit();
+      const c = pad.getContext('2d');
+      redraw = () => { c.clearRect(0, 0, pad.width, pad.height); drawStrokes(c, cur ? [...strokes, cur] : strokes, sx() * dpr, INKS[ink][1]); };
+      const logical = e => { const r = pad.getBoundingClientRect(), k = sx(); return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; };
+      let last = null, lastT = 0, w = 1;
+      const addPoint = e => {
+        const [x, y] = logical(e);
+        if (last) {
+          const d = Math.hypot(x - last[0], y - last[1]); if (d < 0.6) return;
+          const dt = Math.max(1, e.timeStamp - lastT), v = d / dt;          // logical units per ms
+          const target = e.pointerType === 'pen' && e.pressure ? 0.45 + e.pressure * 0.9 : Math.max(0.55, Math.min(1.3, 1.3 - v * 0.35));
+          w += (target - w) * 0.25;
+          // light positional smoothing to remove mouse jitter
+          const sx2 = last[0] + (x - last[0]) * 0.65, sy2 = last[1] + (y - last[1]) * 0.65;
+          last = [sx2, sy2, w];
+        } else { w = e.pointerType === 'pen' && e.pressure ? 0.45 + e.pressure * 0.9 : 1; last = [x, y, w]; }
+        lastT = e.timeStamp; cur.push(last);
       };
-      pad.onpointerup = () => { last = null; };
-      m.querySelector('#clear').onclick = () => { c.clearRect(0, 0, pad.width, pad.height); drawn = false; };
-      const prev = () => { const pv = m.querySelector('#sigPreview'); pv.textContent = m.querySelector('#sigName').value || 'Your name'; pv.style.fontFamily = m.querySelector('#sigFont').value; pv.style.color = m.querySelector('#ink').value; };
+      pad.onpointerdown = e => { e.preventDefault(); pad.setPointerCapture(e.pointerId); cur = []; last = null; addPoint(e); redraw(); };
+      pad.onpointermove = e => {
+        if (!cur) return;
+        const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+        (evs.length ? evs : [e]).forEach(addPoint); redraw();
+      };
+      pad.onpointerup = pad.onpointercancel = () => { if (cur?.length) strokes.push(cur); cur = null; last = null; redraw(); };
+      $('#clear').onclick = () => { strokes = []; redraw(); };
+      $('#undoStroke').onclick = () => { strokes.pop(); redraw(); };
+      new ResizeObserver(() => { fit(); redraw(); }).observe(pad);
+
+      const prev = () => { const pv = $('#sigPreview'); pv.textContent = $('#sigName').value || 'Your name'; pv.style.fontFamily = SIG_FONTS[+$('#sigFont').value]; pv.style.color = INKS[ink][1]; pv.classList.toggle('dark', ink === 'w'); };
+      const setInk = k => { ink = k; m.querySelectorAll('.ink').forEach(b => b.classList.toggle('on', b.dataset.ink === k)); wrapEl.classList.toggle('dark', k === 'w'); redraw(); prev(); };
+      m.querySelectorAll('.ink').forEach(b => b.onclick = () => setInk(b.dataset.ink));
       m.querySelectorAll('input[name=sm]').forEach(r => r.onchange = () => {
-        mode = r.value; ['Draw', 'Type', 'Upload'].forEach(k => m.querySelector('#sm' + k).hidden = k.toLowerCase() !== mode); prev();
+        mode = r.value; ['Draw', 'Type', 'Upload'].forEach(k => $('#sm' + k).hidden = k.toLowerCase() !== mode);
+        $('#inkRow').hidden = $('#saveRow').hidden = mode === 'upload';
+        if (mode === 'draw') { fit(); redraw(); }
+        prev();
       });
-      m.querySelector('#sigName').oninput = prev; m.querySelector('#sigFont').onchange = prev; m.querySelector('#ink').oninput = prev;
-      m.querySelector('#sigFile').onchange = e => { upload = e.target.files[0] || null; };
+      $('#sigName').oninput = prev; $('#sigFont').onchange = prev;
+      $('#sigFile').onchange = e => { upload = e.target.files[0] || null; };
       prev();
+
+      // saved signatures: click to place, × to forget
+      m.querySelectorAll('.sigthumb').forEach(t => {
+        const s = saved[+t.dataset.use], src = sigCanvas(s, 2), cv = t.querySelector('canvas');
+        cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0);
+        t.onclick = e => {
+          if (e.target.closest('[data-del]')) {
+            e.stopPropagation(); saved.splice(+t.dataset.use, 1); storeSigs(saved);
+            t.remove(); m.querySelectorAll('.sigthumb').forEach((n, i) => { n.dataset.use = i; n.querySelector('[data-del]').dataset.del = i; });
+            if (!saved.length) m.querySelector('.sigsaved')?.remove();
+            return;
+          }
+          const sig = saved[+t.dataset.use]; rememberSig(sig);       // move to front
+          close({ canvas: sigCanvas(sig) });
+        };
+      });
     },
     async onSubmit(m) {
-      const err = m.querySelector('#sigErr');
+      const err = m.querySelector('#sigErr'), save = m.querySelector('#sigSave').checked;
       if (mode === 'upload') { if (!upload) { err.textContent = 'Choose an image first.'; return false; } return { file: upload }; }
-      let src;
-      if (mode === 'draw') { if (!drawn) { err.textContent = 'Draw your signature first.'; return false; } src = m.querySelector('#pad'); }
-      else {
+      let sig;
+      if (mode === 'draw') {
+        if (!strokes.length) { err.textContent = 'Draw your signature first.'; return false; }
+        sig = { t: 'draw', ink, strokes: strokes.map(s => s.map(p => [...p])) };
+      } else {
         const name = m.querySelector('#sigName').value.trim(); if (!name) { err.textContent = 'Type your name first.'; return false; }
-        src = document.createElement('canvas'); src.width = 1400; src.height = 300;
-        const c = src.getContext('2d'); c.fillStyle = m.querySelector('#ink').value; c.font = `italic 150px ${m.querySelector('#sigFont').value}`; c.textBaseline = 'middle'; c.fillText(name, 30, 150);
+        sig = { t: 'type', ink, font: +m.querySelector('#sigFont').value, name };
       }
-      return { canvas: trim(src) };
+      if (save) rememberSig(sig);
+      return { canvas: sigCanvas(sig) };
     },
   });
 }
-function trim(c) {
+function trim(c, pad = 6) {
   const ctx = c.getContext('2d'); const { width: w, height: h } = c; const d = ctx.getImageData(0, 0, w, h).data;
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 <= x0) return c;
-  const pad = 6, out = document.createElement('canvas');
+  const out = document.createElement('canvas');
   out.width = x1 - x0 + pad * 2; out.height = y1 - y0 + pad * 2;
   out.getContext('2d').drawImage(c, x0 - pad, y0 - pad, out.width, out.height, 0, 0, out.width, out.height);
   return out;
