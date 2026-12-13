@@ -1,12 +1,12 @@
 // LumaPDF — app shell: home screen, toolbar, page sidebar, menus, shortcuts and file I/O.
-import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612140031';
-import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib } from './load.js?v=202612140031';
-import * as V from './viewer.js?v=202612140031';
-import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612140031';
-import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError } from './export.js?v=202612140031';
-import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog } from './dialogs.js?v=202612140031';
-import { saveSession, loadSession, clearSession } from './session.js?v=202612140031';
-import { icon, hydrateIcons } from './icons.js?v=202612140031';
+import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612140048';
+import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612140048';
+import * as V from './viewer.js?v=202612140048';
+import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612140048';
+import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf } from './export.js?v=202612140048';
+import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog } from './dialogs.js?v=202612140048';
+import { saveSession, loadSession, clearSession } from './session.js?v=202612140048';
+import { icon, hydrateIcons } from './icons.js?v=202612140048';
 
 const $ = s => document.querySelector(s);
 const body = document.body;
@@ -103,6 +103,8 @@ async function openFiles(files) {
   if (enc) toast('This PDF is password-protected: you can view it, but saving changes needs the protection removed first.', 6000);
   else if (files.length > 1) toast(`Merged ${files.length} files into ${S.doc.pages.length} pages.`);
   else if (S.formWidgets.length) toast('This PDF has form fields. Click them to fill them in.');
+  ocrOffered = false;
+  if (!enc) setTimeout(() => offerOcr(true), 700);
 }
 
 function startBlank() {
@@ -118,7 +120,7 @@ async function resumeSession() {
     await busy('Restoring your document…', async () => {
       for (const src of s.sources) {
         const { pdf } = await openPdfProxy(src.bytes);
-        S.sources.set(src.id, { ...src, pdf, encrypted: false });
+        S.sources.set(src.id, { ...src, pdf, encrypted: false, ocrPages: new Set(src.ocrPages || []) });
       }
       for (const a of s.assets) S.assets.set(a.id, { ...a, url: URL.createObjectURL(new Blob([a.bytes], { type: a.mime })) });
       S.doc = s.doc; S.formWidgets = s.formWidgets || []; S.name = s.name;
@@ -169,11 +171,11 @@ async function saveNow() {
 const T = (id, label, ic, key) => ({ id, label, icon: ic || id, key });
 const A = (act, label, ic) => ({ act, label, icon: ic });
 const TABS = {
-  edit: { label: 'Edit', items: [T('select', 'Select', 'select', 'V'), T('textsel', 'Select text', 'textsel'), '|', T('text', 'Add text', 'text', 'T'), T('edittext', 'Edit text', 'edittext', 'E'), T('image', 'Image', 'image', 'I'), T('signature', 'Sign', 'signature', 'S'), T('whiteout', 'Whiteout', 'whiteout', 'W'), '|', T('rect', 'Rectangle', 'rect', 'R'), T('ellipse', 'Ellipse', 'ellipse', 'O'), T('line', 'Line', 'line', 'L'), T('arrow', 'Arrow', 'arrow', 'A'), T('pen', 'Draw', 'pen', 'P'), '|', T('link', 'Link', 'link', 'K')] },
+  edit: { label: 'Edit', items: [T('select', 'Select', 'select', 'V'), T('textsel', 'Select text', 'textsel'), '|', T('text', 'Add text', 'text', 'T'), T('edittext', 'Edit text', 'edittext', 'E'), T('image', 'Image', 'image', 'I'), T('signature', 'Sign', 'signature', 'S'), T('whiteout', 'Whiteout', 'whiteout', 'W'), '|', T('rect', 'Rectangle', 'rect', 'R'), T('ellipse', 'Ellipse', 'ellipse', 'O'), T('line', 'Line', 'line', 'L'), T('arrow', 'Arrow', 'arrow', 'A'), T('pen', 'Draw', 'pen', 'P'), '|', T('link', 'Link', 'link', 'K'), '|', A('ocr', 'Recognize text', 'scan')] },
   annotate: { label: 'Annotate', items: [T('select', 'Select', 'select', 'V'), T('textsel', 'Select text', 'textsel'), '|', T('highlight', 'Highlight', 'highlight', 'H'), T('underline', 'Underline', 'underline', 'U'), T('strike', 'Strikeout', 'strike', 'X'), T('note', 'Sticky note', 'note', 'N'), '|', T('pen', 'Draw', 'pen', 'P'), T('rect', 'Box', 'rect', 'R'), T('ellipse', 'Circle', 'ellipse', 'O'), T('arrow', 'Arrow', 'arrow', 'A'), T('text', 'Text', 'text', 'T')] },
   forms: { label: 'Forms', items: [T('select', 'Select', 'select', 'V'), '|', T('ftext', 'Text field', 'ftext'), T('fcheck', 'Checkbox', 'fcheck'), T('fradio', 'Radio', 'fradio'), T('fdrop', 'Dropdown', 'fdrop'), T('flist', 'List box', 'flist'), T('fsubmit', 'Submit', 'fsubmit'), T('freset', 'Reset', 'freset'), '|', A('download-flat', 'Flatten & save', 'download')] },
   pages: { label: 'Pages', items: [A('pg-blank', 'Blank page', 'pageplus'), A('pg-insert', 'Insert file', 'filein'), '|', A('pg-rotl', 'Rotate left', 'rotl'), A('pg-rotr', 'Rotate right', 'rotr'), A('pg-up', 'Move up', 'up'), A('pg-down', 'Move down', 'down'), A('pg-dup', 'Duplicate', 'copy'), A('pg-delete', 'Delete', 'trash'), '|', A('pg-extract', 'Extract', 'extract'), A('split', 'Split', 'split')] },
-  document: { label: 'Document', items: [A('watermark', 'Watermark', 'watermark'), A('pagenums', 'Page numbers', 'hash'), T('redact', 'Redact', 'redact', 'D'), '|', A('pg-insert', 'Merge file', 'merge'), A('split', 'Split', 'split'), '|', A('images', 'To images', 'img2'), A('text', 'To text', 'textfile'), A('info', 'Properties', 'info')] },
+  document: { label: 'Document', items: [A('watermark', 'Watermark', 'watermark'), A('pagenums', 'Page numbers', 'hash'), T('redact', 'Redact', 'redact', 'D'), '|', A('pg-insert', 'Merge file', 'merge'), A('split', 'Split', 'split'), '|', A('ocr', 'Recognize text', 'scan'), A('images', 'To images', 'img2'), A('text', 'To text', 'textfile'), A('info', 'Properties', 'info')] },
 };
 const KEY_TOOLS = {};
 Object.values(TABS).forEach(t => t.items.forEach(it => { if (it.key) KEY_TOOLS[it.key.toLowerCase()] = it.id; }));
@@ -473,6 +475,89 @@ function gotoHit(i) {
 function openSearch() { $('#searchbar').hidden = false; $('#searchInput').focus(); $('#searchInput').select(); }
 function closeSearch() { $('#searchbar').hidden = true; S.ui.hits = []; V.refreshObjects(); }
 
+// ---------- OCR: scanned pages become real, selectable and editable text ----------
+const isImagePage = p => !p.src && S.doc.objects.some(o => o.page === p.id && o.type === 'image' && o.w >= p.w * 0.9 && o.h >= p.h * 0.9);
+async function textlessPages(limit = 400) {
+  const out = [];
+  for (const p of S.doc.pages.slice(0, limit)) {
+    if (p.src) { const src = S.sources.get(p.src); if (src.encrypted || src.ocrPages?.has(p.idx)) continue; if (!(await textItems(p)).length) out.push(p); }
+    else if (isImagePage(p)) out.push(p);
+  }
+  return out;
+}
+let ocrOffered = false;
+async function offerOcr(auto) {
+  let pages = await textlessPages(auto ? 20 : 400);
+  if (!pages.length) { if (!auto) toast('Every page already has real text. Click any line to edit it.'); return; }
+  if (auto && ocrOffered) return;
+  ocrOffered = true;
+  const all = S.doc.pages.length;
+  const lang = await modal(`<h2>${pages.length === all ? 'This PDF is a scan' : 'Some pages are scans'}</h2>
+    <p class="lead">${auto && all > 20 ? 'Pages in this document are' : `${pages.length} of ${all} page${all === 1 ? '' : 's'} ${pages.length === 1 ? 'is' : 'are'}`} images with no real text, so nothing there can be selected, highlighted, searched or edited yet. Text recognition (OCR) reads the words and turns them into editable text.</p>
+    <label class="f">Language of the document<select id="ocrLang" autofocus>
+      <option value="eng+spa">English + Spanish</option><option value="eng">English</option><option value="spa">Spanish</option>
+      <option value="eng+ara">English + Arabic</option><option value="ara">Arabic</option><option value="eng+fra">English + French</option><option value="eng+deu">English + German</option>
+    </select></label>
+    <p class="muted" style="font-size:12.5px;margin:0">This step runs on the LumaPDF server. The file is processed in memory and not stored.</p>
+    <div class="actions"><button class="ghost" data-res="cancel">Not now</button><button class="primary" data-res="ok">Recognize text</button></div>`,
+  { onSubmit: m => m.querySelector('#ocrLang').value });
+  if (!lang) return;
+  if (auto && S.doc.pages.length > 20) pages = await textlessPages();
+  runOcr(pages, lang);
+}
+loadHooks.onNoText = null;
+V.hooks.onNoText = () => offerOcr(false);
+
+// image pages (opened from JPG/PNG) first become one PDF so the server can read them
+async function imagePagesToSource(pages) {
+  const imgs = pages.filter(p => !p.src);
+  if (!imgs.length) return;
+  const { PDFDocument } = await import('../vendor/pdf-lib.esm.min.js');
+  const doc = await PDFDocument.create();
+  for (const p of imgs) {
+    const o = S.doc.objects.find(q => q.page === p.id && q.type === 'image' && q.w >= p.w * 0.9);
+    const a = S.assets.get(o.asset);
+    const im = a.mime === 'image/png' ? await doc.embedPng(a.bytes) : await doc.embedJpg(a.bytes);
+    const pg = doc.addPage([p.w, p.h]);
+    pg.drawImage(im, { x: o.x, y: p.h - o.y - o.h, width: o.w, height: o.h });
+  }
+  const bytes = await doc.save();
+  const id = uid('s');
+  const { pdf } = await openPdfProxy(bytes, false);
+  S.sources.set(id, { id, name: 'Scanned images', bytes, pdf, primary: false, encrypted: false, ocrPages: new Set() });
+  imgs.forEach((p, k) => {
+    const o = S.doc.objects.find(q => q.page === p.id && q.type === 'image' && q.w >= p.w * 0.9);
+    S.doc.objects = S.doc.objects.filter(q => q !== o);
+    Object.assign(p, { src: id, idx: k, view: [0, 0, p.w, p.h], baseRot: 0 });
+  });
+  commit('Prepare images for text recognition');
+}
+
+async function runOcr(pages, lang) {
+  let total = 0;
+  try {
+    await busy('Recognizing text…', async prog => {
+      await imagePagesToSource(pages);
+      const bySrc = new Map();
+      for (const p of pages) { const pg = pageById(p.id) || p; if (!pg.src) continue; const l = bySrc.get(pg.src) || []; if (!l.includes(pg.idx)) l.push(pg.idx); bySrc.set(pg.src, l); }
+      let k = 0;
+      for (const [id, idxs] of bySrc) {
+        const src = S.sources.get(id);
+        const { bytes, pages: done } = await ocrPdf(src.bytes, idxs, lang);
+        const { pdf } = await openPdfProxy(bytes, false);
+        try { src.pdf.destroy(); } catch {}
+        Object.assign(src, { bytes, pdf });
+        const got = done.length ? done : idxs;     // header missing (proxy): the server only skips pages that already had text
+        src.ocrPages = new Set([...(src.ocrPages || []), ...got]);
+        clearTextCache(id); total += got.length;
+        prog(++k / bySrc.size);
+      }
+    });
+  } catch (e) { console.error(e); toast(String(e.message || e).includes('fetch') ? 'The text-recognition server could not be reached. Try again in a moment.' : e.message, 6000); return; }
+  V.invalidateRenders(); V.rebuildPages(); buildThumbs(); saveNow();
+  toast(total ? `Text recognized on ${total} page${total === 1 ? '' : 's'}. Click any line to edit it, or drag over text to highlight.` : 'No readable text was found on those pages.', 6000);
+}
+
 // ---------- actions ----------
 async function runAction(act, el) {
   switch (act) {
@@ -523,6 +608,7 @@ async function runAction(act, el) {
     case 'pagenums': await pageNumbersDialog(); requestAnimationFrame(V.fitAllText); break;
     case 'images': toImages(); break;
     case 'text': toText(); break;
+    case 'ocr': offerOcr(false); break;
     case 'info': setTool('select'); V.select([]); body.classList.remove('no-props'); body.classList.add('show-props'); forcePropsRender(); break;
   }
 }

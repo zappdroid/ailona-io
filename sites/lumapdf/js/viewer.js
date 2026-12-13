@@ -1,7 +1,7 @@
 // The workspace: page canvases (pdf.js), the editing layer, and every pointer interaction.
-import { pdfjsLib, textItems } from './load.js?v=202612140031';
-import { S, emit, commit, uid, pageById, pageIndex, objById, objsOn, displayRot, resolveText } from './state.js?v=202612140031';
-import { icon } from './icons.js?v=202612140031';
+import { pdfjsLib, textItems, cachedTextItems } from './load.js?v=202612140048';
+import { S, emit, commit, uid, pageById, pageIndex, objById, objsOn, displayRot, resolveText } from './state.js?v=202612140048';
+import { icon } from './icons.js?v=202612140048';
 
 let scrollEl, docEl, io;
 const pageEls = new Map();      // page id -> element
@@ -35,6 +35,109 @@ export function initViewer(scroll, docContainer) {
   scrollEl.addEventListener('scroll', () => requestAnimationFrame(updateCurrent), { passive: true });
   docEl.addEventListener('pointerdown', onPointerDown);
   docEl.addEventListener('dblclick', onDblClick);
+  docEl.addEventListener('pointermove', onHover);
+  docEl.addEventListener('pointerleave', () => setHover(null));
+  document.addEventListener('copy', e => {
+    if (!S.ui.textSel || (document.activeElement && document.activeElement.isContentEditable)) return;
+    e.clipboardData.setData('text/plain', S.ui.textSel.text); e.preventDefault(); hooks.toast('Copied.', 1200);
+  });
+}
+
+// ---------- hit-testing the PDF's own text ----------
+export function hitText(items, pt) {
+  let best = null, bd = Infinity;
+  for (const t of items || []) {
+    if (!t.upright) continue;
+    const pad = Math.max(1.5, t.size * 0.25);
+    const dx = pt.x < t.x - pad ? t.x - pad - pt.x : pt.x > t.x + t.w + pad ? pt.x - (t.x + t.w + pad) : 0;
+    const dy = pt.y < t.y - pad ? t.y - pad - pt.y : pt.y > t.y + t.h + pad ? pt.y - (t.y + t.h + pad) : 0;
+    const d = dx + dy * 2;
+    if (d < bd) { bd = d; best = t; }
+  }
+  return bd === 0 ? best : null;
+}
+let hoverBox = null;
+function setHover(box, page) {
+  if (!box) { if (hoverBox) { hoverBox.remove(); hoverBox = null; } docEl.classList.remove('over-text'); return; }
+  const layer = pageEls.get(page.id)?.querySelector('.objs'); if (!layer) return;
+  if (!hoverBox || hoverBox.parentElement !== layer) { hoverBox?.remove(); hoverBox = document.createElement('div'); hoverBox.className = 'hover-line'; layer.appendChild(hoverBox); }
+  const z = S.ui.zoom;
+  Object.assign(hoverBox.style, { left: (box.x - 2) * z + 'px', top: (box.y - 1) * z + 'px', width: (box.w + 4) * z + 'px', height: (box.h + 2) * z + 'px' });
+  docEl.classList.add('over-text');
+}
+function onHover(e) {
+  const tool = S.ui.tool;
+  if (!['select', 'edittext', 'highlight', 'underline', 'strike'].includes(tool) || e.buttons) return;
+  const pageNode = e.target.closest('.page');
+  if (!pageNode || e.target.closest('.obj:not(.t-highlight):not(.t-underline):not(.t-strike)') || e.target.closest('.fw,.sel-bar')) return setHover(null);
+  const page = pageById(pageNode.dataset.id); if (!page || !page.src) return setHover(null);
+  const items = cachedTextItems(page);
+  if (!items) { textItems(page); return; }
+  const it = hitText(items, toBase(e, page));
+  if (!it) return setHover(null);
+  if (tool === 'select' || tool === 'edittext') setHover(it, page);
+  else { setHover(null); docEl.classList.add('over-text'); }
+}
+
+// ---------- selecting the PDF's own text (copy / highlight / underline / strike) ----------
+function selectionText(items, segs) {
+  const lines = lineGroups(items || []);
+  return segs.map(sg => {
+    const L = lines.find(l => Math.abs(l.top - sg.y) < 0.5); if (!L) return '';
+    return L.items.map(it => {
+      const n = Math.max(1, it.str.length), cw = it.w / n;
+      const c0 = Math.max(0, Math.round((sg.x - it.x) / cw)), c1 = Math.min(n, Math.round((sg.x + sg.w - it.x) / cw));
+      return c1 > c0 ? it.str.slice(c0, c1) : '';
+    }).join(' ').replace(/\s+/g, ' ').trim();
+  }).filter(Boolean).join('\n');
+}
+export function clearTextSelection() {
+  document.querySelectorAll('.tsel, .sel-bar').forEach(n => n.remove());
+  S.ui.textSel = null;
+}
+function drawTextSelection(page, segs) {
+  document.querySelectorAll('.tsel').forEach(n => n.remove());
+  const layer = pageEls.get(page.id).querySelector('.objs'); const z = S.ui.zoom;
+  segs.forEach(sg => { const d = document.createElement('div'); d.className = 'tsel'; Object.assign(d.style, { left: sg.x * z + 'px', top: sg.y * z + 'px', width: sg.w * z + 'px', height: sg.h * z + 'px' }); layer.appendChild(d); });
+}
+function showSelectionBar(page, segs) {
+  document.querySelectorAll('.sel-bar').forEach(n => n.remove());
+  const layer = pageEls.get(page.id).querySelector('.objs'); const z = S.ui.zoom;
+  const first = segs[0];
+  const bar = document.createElement('div'); bar.className = 'sel-bar';
+  bar.innerHTML = [['copy', 'copy', 'Copy'], ['highlight', 'highlight', 'Highlight'], ['underline', 'underline', 'Underline'], ['strike', 'strike', 'Strike']]
+    .map(([k, ic, l]) => `<button data-k="${k}" title="${l}">${icon(ic, 16)}<span>${l}</span></button>`).join('');
+  Object.assign(bar.style, { left: first.x * z + 'px', top: Math.max(0, first.y * z - 46) + 'px' });   // above the selection
+  bar.addEventListener('pointerdown', ev => ev.stopPropagation());
+  bar.addEventListener('click', async ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    const k = b.dataset.k, sel = S.ui.textSel;
+    if (k === 'copy') {
+      try { await navigator.clipboard.writeText(sel.text); hooks.toast('Copied.', 1200); } catch { hooks.toast('Press Ctrl+C (Cmd+C) to copy.'); }
+      return;
+    }
+    const props = baseProps(k);
+    const made = sel.segs.map(sg => ({ id: uid(), page: page.id, type: k, rot: 0, ...props, ...sg }));
+    S.doc.objects.push(...made); clearTextSelection();
+    S.ui.selection = made.map(o => o.id); commit('Add ' + k); refreshObjects(); emit({ selection: true });
+  });
+  layer.appendChild(bar);
+}
+function startTextSelect(e, page, p0, items) {
+  clearTextSelection();
+  let p1 = p0, dragged = false, segs = null;
+  track(ev => {
+    p1 = toBase(ev, page);
+    if (!dragged && Math.hypot(p1.x - p0.x, p1.y - p0.y) * S.ui.zoom < 4) return;
+    dragged = true; setHover(null);
+    segs = markSegments(items, p0, p1);
+    if (segs) drawTextSelection(page, segs);
+  }, ev => {
+    if (!dragged) { editExistingText(page, p0, { quiet: false, at: { x: ev.clientX, y: ev.clientY } }); return; }
+    if (!segs) { clearTextSelection(); return; }
+    S.ui.textSel = { page: page.id, segs, text: selectionText(items, segs) };
+    showSelectionBar(page, segs);
+  });
 }
 
 // ---------- page building ----------
@@ -98,6 +201,7 @@ async function renderPage(id) {
     canvas.style.width = g.dw + 'px'; canvas.style.height = g.dh + 'px';
     canvas.getContext('2d').drawImage(off, 0, 0);
     renderTextLayer(p, pg, el, g.z);
+    textItems(p);                               // warm the cache: hover, selection and editing respond at once
   } catch (e) {
     if (e && e.name === 'RenderingCancelledException') return;
     renderState.delete(id); console.warn('render failed', e);
@@ -434,8 +538,15 @@ function onPointerDown(e) {
   if (S.ui.editing) stopEditing();
   e.preventDefault();
   const pt = toBase(e, page);
+  if (tool !== 'select') clearTextSelection();
   switch (tool) {
-    case 'select': return startMarquee(e, page, pt);
+    case 'select': {
+      clearTextSelection();
+      const items = cachedTextItems(page);
+      if (page.src && items && hitText(items, pt)) return startTextSelect(e, page, pt, items);
+      if (page.src && !items) textItems(page);
+      return startMarquee(e, page, pt);
+    }
     case 'text': return createText(page, pt);
     case 'edittext': return editExistingText(page, pt, { at: { x: e.clientX, y: e.clientY } });
     case 'note': return createAt(page, pt, { type: 'note', w: 20, h: 20, text: '', color: S.style.noteColor }, true);
@@ -443,6 +554,7 @@ function onPointerDown(e) {
     case 'signature': return hooks.onCreateSignature?.(page, pt);
     case 'pen': return startPen(e, page, pt);
     case 'line': case 'arrow': return startLine(e, page, pt, tool);
+    case 'highlight': case 'underline': case 'strike': return startMark(e, page, pt, tool);
     default: return startBox(e, page, pt, tool);
   }
 }
@@ -469,6 +581,9 @@ function startMove(e, page, objNode, target) {
     if (moved) { commit('Move'); emit({ selection: true }); return; }
     // a plain click on a text box edits it, caret where you clicked; dragging moves it
     if (target && target.type === 'text' && !e.shiftKey && S.ui.selection.length === 1) startEditing(target.id, true, { x: ev.clientX, y: ev.clientY });
+    // a click on a highlight / underline / strikeout edits the text underneath it
+    else if (target && ['highlight', 'underline', 'strike'].includes(target.type) && !e.shiftKey && S.ui.tool === 'select')
+      editExistingText(page, toBase(ev, page), { quiet: true, at: { x: ev.clientX, y: ev.clientY } });
   });
 }
 
@@ -514,7 +629,7 @@ function startMarquee(e, page, p0) {
     box.remove();
     const x0 = Math.min(p0.x, p1.x), x1 = Math.max(p0.x, p1.x), y0 = Math.min(p0.y, p1.y), y1 = Math.max(p0.y, p1.y);
     if (x1 - x0 < 2 && y1 - y0 < 2) {          // a click (not a drag) on the PDF's own text edits that line
-      if (page.src && !e.shiftKey) editExistingText(page, p0, { quiet: true, at: { x: ev.clientX, y: ev.clientY } });
+      if (!e.shiftKey) editExistingText(page, p0, { quiet: true, at: { x: ev.clientX, y: ev.clientY } });
       return;
     }
     const hit = objsOn(page.id).filter(o => o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0).map(o => o.id);
@@ -581,6 +696,92 @@ function startBox(e, page, p0, tool) {
       if (isField && ur) { o.rot = ur; if (ur % 180) { const cx = o.x + o.w / 2, cy = o.y + o.h / 2; [o.w, o.h] = [o.h, o.w]; o.x = cx - o.w / 2; o.y = cy - o.h / 2; } }
     }
     finishCreate(o);
+  });
+}
+
+// ---------- text-aware highlight / underline / strikeout ----------
+function lineGroups(items) {
+  const lines = [];
+  for (const it of items.filter(i => i.upright).sort((a, b) => (a.y + a.size) - (b.y + b.size) || a.x - b.x)) {
+    const base = it.y + it.size;
+    let L = lines.find(l => Math.abs(l.base - base) < it.size * 0.45);
+    if (!L) { L = { base, items: [], top: it.y, bottom: it.y + it.size * 1.2 }; lines.push(L); }
+    L.items.push(it); L.top = Math.min(L.top, it.y); L.bottom = Math.max(L.bottom, it.y + it.size * 1.2);
+  }
+  lines.sort((a, b) => a.base - b.base); lines.forEach(l => l.items.sort((a, b) => a.x - b.x));
+  return lines;
+}
+function lineAt(lines, y) {
+  let i = -1, d = Infinity;
+  lines.forEach((l, k) => { const dd = y < l.top ? l.top - y : y > l.bottom ? y - l.bottom : 0; if (dd < d) { d = dd; i = k; } });
+  return { i, d };
+}
+// Text-flow selection from p0 to p1: first line from p0 to its end, middle lines whole, last line up to p1.
+export function markSegments(items, p0, p1) {
+  const lines = lineGroups(items || []); if (!lines.length) return null;
+  const a = lineAt(lines, p0.y), b = lineAt(lines, p1.y);
+  const tol = Math.max(4, (lines[a.i].bottom - lines[a.i].top) * 0.6);
+  if (a.d > tol && b.d > tol) return null;
+  let s = { li: a.i, x: p0.x }, t = { li: b.i, x: p1.x };
+  if (s.li > t.li || (s.li === t.li && s.x > t.x)) [s, t] = [t, s];
+  const segs = [];
+  for (let li = s.li; li <= t.li; li++) {
+    const L = lines[li], xs = li === s.li ? s.x : -Infinity, xe = li === t.li ? t.x : Infinity;
+    let lo = Infinity, hi = -Infinity;
+    for (const it of L.items) {
+      const n = Math.max(1, it.str.length), cw = it.w / n;
+      const a0 = Math.max(xs, it.x), a1 = Math.min(xe, it.x + it.w); if (a1 <= a0) continue;
+      const c0 = Math.max(0, Math.floor((a0 - it.x) / cw + 0.35)), c1 = Math.min(n, Math.ceil((a1 - it.x) / cw - 0.35));
+      if (c1 <= c0) continue;
+      lo = Math.min(lo, it.x + c0 * cw); hi = Math.max(hi, it.x + c1 * cw);
+    }
+    if (hi > lo) segs.push({ x: lo, y: L.top, w: hi - lo, h: L.bottom - L.top });
+  }
+  return segs.length ? segs : null;
+}
+function wordSegment(items, p) {
+  const lines = lineGroups(items || []); const a = lineAt(lines, p.y); if (a.i < 0 || a.d > 2) return null;
+  const L = lines[a.i]; const it = L.items.find(t => p.x >= t.x && p.x <= t.x + t.w); if (!it) return null;
+  const n = Math.max(1, it.str.length), cw = it.w / n; let k = Math.min(n - 1, Math.floor((p.x - it.x) / cw));
+  if (/\s/.test(it.str[k])) return null;
+  let i0 = k, i1 = k + 1;
+  while (i0 > 0 && !/\s/.test(it.str[i0 - 1])) i0--;
+  while (i1 < n && !/\s/.test(it.str[i1])) i1++;
+  return [{ x: it.x + i0 * cw, y: L.top, w: (i1 - i0) * cw, h: L.bottom - L.top }];
+}
+function startMark(e, page, p0, tool) {
+  const props = baseProps(tool);
+  let items = cachedTextItems(page);
+  const ready = textItems(page).then(x => { items = x; });
+  let p1 = p0, dragged = false, temp = [];
+  const show = segs => {
+    S.doc.objects = S.doc.objects.filter(o => !temp.includes(o));
+    temp = segs.map(sg => ({ id: uid(), page: page.id, type: tool, rot: 0, ...props, ...sg }));
+    S.doc.objects.push(...temp); refreshObjects();
+  };
+  const rect = () => [{ x: Math.min(p0.x, p1.x), y: Math.min(p0.y, p1.y), w: Math.max(3, Math.abs(p1.x - p0.x)), h: Math.max(tool === 'highlight' ? 10 : 6, Math.abs(p1.y - p0.y)) }];
+  track(ev => {
+    p1 = toBase(ev, page);
+    if (!dragged && Math.hypot(p1.x - p0.x, p1.y - p0.y) * S.ui.zoom < 4) return;
+    dragged = true;
+    show((items && items.length && markSegments(items, p0, p1)) || rect());
+  }, async () => {
+    await ready;
+    let segs = dragged ? markSegments(items, p0, p1) : wordSegment(items, p0);
+    if (!segs) {
+      if (!dragged) {
+        show([]);
+        if (page.src && !(items || []).length) hooks.onNoText?.(page);
+        else hooks.toast('Drag across the text you want to mark.');
+        return;
+      }
+      segs = rect();
+    }
+    show(segs);
+    const made = temp; temp = [];
+    S.ui.selection = made.map(o => o.id);
+    commit('Add ' + tool); refreshObjects(); emit({ selection: true });
+    hooks.afterCreate(made[0], true);
   });
 }
 
@@ -652,9 +853,11 @@ function createText(page, pt, extra = {}, at = null) {
 }
 
 async function editExistingText(page, pt, { quiet = false, at = null } = {}) {
-  if (!page.src) { if (!quiet) hooks.toast('This page has no original text to edit. Use Add text instead.'); return; }
+  const pageImage = !page.src && S.doc.objects.some(o => o.page === page.id && o.type === 'image' && o.w >= page.w * 0.9);
+  if (!page.src) { if (pageImage) hooks.onNoText?.(page); else if (!quiet) hooks.toast('This page has no original text to edit. Use Add text instead.'); return; }
   const items = await textItems(page);
-  const it = items.find(t => pt.x >= t.x - 1 && pt.x <= t.x + t.w + 1 && pt.y >= t.y - 1 && pt.y <= t.y + t.h + 1);
+  if (!items.length) { hooks.onNoText?.(page); return; }
+  const it = hitText(items, pt);
   if (!it) { if (!quiet) hooks.toast('Click directly on a line of text in the PDF.'); return; }
   if (!it.upright) { hooks.toast("Rotated text can't be edited yet. Cover it with Whiteout and add new text instead."); return; }
   const v = page.view;
@@ -665,30 +868,40 @@ async function editExistingText(page, pt, { quiet = false, at = null } = {}) {
   // Editor-only cover hides the old pixels on screen; the real text is replaced on the server when saving.
   const cy = it.y - it.size * 0.08, cb = it.y + it.size * 1.32;     // ascenders to descenders
   const cover = { id: uid(), page: page.id, type: 'whiteout', color: '#ffffff', x: it.x - 1.5, y: cy, w: it.w + 3 + it.size * 0.25, h: cb - cy, rot: 0, opacity: 1, locked: true, editorOnly: true };
-  const color = sampleInk(page, it);
-  S.doc.objects.push(cover);
+  const { ink: color, bg } = sampleColors(page, it);
+  cover.color = bg;
+  const scan = !!S.sources.get(page.src)?.ocrPages?.has(page.idx);
+  S.doc.objects.unshift(cover);               // under any highlights already on this line
   const lh = 1.2, s = it.size, m = FONT_METRICS[it.family] || FONT_METRICS.Helvetica;
   const baseline = it.y + s;   // text item top = baseline - font height
   const x = it.x - TEXT_PAD, y = baseline - TEXT_PAD - (lh * s - (m.asc + m.desc) * s) / 2 - m.asc * s;
   createText(page, { x: 0, y: 0 }, {
     text: it.str, font: it.family, size: +s.toFixed(2), color, bold: it.bold, cssFont: it.fontName, italic: false, underline: false, align: 'left', lineHeight: lh, rot: 0,
     x, y, w: it.w + TEXT_PAD * 2, h: lh * s + TEXT_PAD * 2, cover: cover.id,
-    orig: { src: page.src, idx: page.idx, rect, text: it.str, x, y, size: +s.toFixed(2), family: it.family, bold: it.bold, color },
+    orig: { src: page.src, idx: page.idx, rect, text: it.str, x, y, size: +s.toFixed(2), family: it.family, bold: it.bold, color, scan },
   }, at);
 }
 
-// Colour of a text run, read from the rendered page (pdf.js text content has no colour).
-function sampleInk(page, it) {
+// Ink and paper colour of a text run, read from the rendered page (pdf.js text content has no colour).
+function sampleColors(page, it) {
+  const out = { ink: '#000000', bg: '#ffffff' };
   try {
-    if (displayRot(page) !== 0) return '#000000';
-    const c = pageEls.get(page.id)?.querySelector('canvas.pc'); if (!c || !c.width) return '#000000';
+    if (displayRot(page) !== 0) return out;
+    const c = pageEls.get(page.id)?.querySelector('canvas.pc'); if (!c || !c.width) return out;
     const k = c.width / page.w;
-    const x0 = Math.max(0, Math.floor(it.x * k)), y0 = Math.max(0, Math.floor((it.y + it.size * 0.15) * k));
-    const w = Math.max(1, Math.min(c.width - x0, Math.ceil(it.w * k))), h = Math.max(1, Math.min(c.height - y0, Math.ceil(it.size * 0.8 * k)));
+    const x0 = Math.max(0, Math.floor((it.x - 2) * k)), y0 = Math.max(0, Math.floor((it.y - 1) * k));
+    const w = Math.max(2, Math.min(c.width - x0, Math.ceil((it.w + 4) * k))), h = Math.max(2, Math.min(c.height - y0, Math.ceil((it.size * 1.3 + 2) * k)));
     const d = c.getContext('2d').getImageData(x0, y0, w, h).data;
+    const hex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('');
+    const border = [];
+    for (let x = 0; x < w; x++) { border.push((0 * w + x) * 4, ((h - 1) * w + x) * 4); }
+    for (let y = 0; y < h; y++) { border.push((y * w) * 4, (y * w + w - 1) * 4); }
+    const med = ch => { const v = border.map(i => d[i + ch]).sort((a, b) => a - b); return v[v.length >> 1]; };
+    const bg = [med(0), med(1), med(2)];
+    out.bg = hex(...bg);
     let best = 0, bi = -1;
-    for (let i = 0; i < d.length; i += 4) { const dist = (255 - d[i]) + (255 - d[i + 1]) + (255 - d[i + 2]); if (dist > best) { best = dist; bi = i; } }
-    if (bi < 0 || best < 60) return '#000000';
-    return '#' + [d[bi], d[bi + 1], d[bi + 2]].map(v => (v < 24 ? 0 : v).toString(16).padStart(2, '0')).join('');
-  } catch { return '#000000'; }
+    for (let i = 0; i < d.length; i += 4) { const dist = Math.abs(bg[0] - d[i]) + Math.abs(bg[1] - d[i + 1]) + Math.abs(bg[2] - d[i + 2]); if (dist > best) { best = dist; bi = i; } }
+    if (bi >= 0 && best > 60) out.ink = hex(d[bi] < 24 ? 0 : d[bi], d[bi + 1] < 24 ? 0 : d[bi + 1], d[bi + 2] < 24 ? 0 : d[bi + 2]);
+  } catch { /* keep defaults */ }
+  return out;
 }

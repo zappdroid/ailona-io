@@ -1,7 +1,7 @@
 // Opening files: PDFs (pdf.js for rendering, pdf-lib for form fields) and images.
-import * as pdfjsLib from '../vendor/pdf.min.js?v=202612140031';
-import { PDFDocument, PDFTextField, PDFCheckBox, PDFRadioGroup, PDFDropdown, PDFOptionList } from '../vendor/pdf-lib.esm.min.js?v=202612140031';
-import { S, uid, addAsset } from './state.js?v=202612140031';
+import * as pdfjsLib from '../vendor/pdf.min.js?v=202612140048';
+import { PDFDocument, PDFTextField, PDFCheckBox, PDFRadioGroup, PDFDropdown, PDFOptionList } from '../vendor/pdf-lib.esm.min.js?v=202612140048';
+import { S, uid, addAsset } from './state.js?v=202612140048';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdf.worker.min.js', import.meta.url).href;
 export { pdfjsLib };
@@ -165,6 +165,8 @@ export async function filesToPages(files, { makePrimary }) {
 
 // Text items of a source page, in base space (for search and "edit existing text").
 const textCache = new Map();
+export const cachedTextItems = page => (page.src ? textCache.get(page.src + ':' + page.idx) : []) || null;
+export function clearTextCache(srcId) { for (const k of [...textCache.keys()]) if (k.startsWith(srcId + ':')) textCache.delete(k); }
 export async function textItems(page) {
   if (!page.src) return [];
   const key = page.src + ':' + page.idx;
@@ -181,7 +183,8 @@ export async function textItems(page) {
     const upright = Math.abs(t[1]) < 1e-3 && Math.abs(t[2]) < 1e-3 && t[0] > 0;
     const style = tc.styles[it.fontName] || {};
     items.push({
-      str: it.str, x: t[4], y: t[5] - fh, w: it.width, h: fh * 1.15, size: fh, upright, fontName: it.fontName,
+      // some generators give no width: estimate it from the font size so the text can still be hit
+      str: it.str, x: t[4], y: t[5] - fh, w: it.width > 0.5 ? it.width : it.str.length * fh * 0.5, h: fh * 1.15, size: fh, upright, fontName: it.fontName,
       family: /mono|courier/i.test(style.fontFamily + it.fontName) ? 'Courier' : /serif/i.test(style.fontFamily || '') && !/sans/i.test(style.fontFamily || '') ? 'Times' : 'Helvetica',
       bold: /bold|black|heavy|semibold/i.test(it.fontName + (style.fontFamily || '')),
     });
