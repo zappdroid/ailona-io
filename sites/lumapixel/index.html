@@ -93,10 +93,15 @@ svg.i{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke
 .foot svg{width:16px;height:16px}
 .hsrc{width:16px;height:16px;border:1px solid var(--mut);border-radius:3px;flex:none;display:grid;place-items:center}
 .hsrc.on::after{content:'';width:8px;height:8px;background:var(--ac);border-radius:2px}
+#navc{width:100%;height:120px;display:block;border-radius:6px;background:var(--board);cursor:pointer;touch-action:none}
+.navz{display:flex;align-items:center;gap:6px;margin-top:8px}
+.navz button{width:24px;height:24px;border:1px solid var(--ln);background:var(--in);border-radius:5px;padding:0;line-height:1;flex:none}
+.navz input{flex:1;accent-color:var(--ac)}
+.navz output{min-width:46px;text-align:right;font-variant-numeric:tabular-nums;color:var(--mut);font-size:12px}
 #sv{width:100%;height:120px;border-radius:6px;display:block;cursor:crosshair;touch-action:none}
 #hue{width:100%;height:12px;border-radius:6px;display:block;margin-top:8px;cursor:pointer;touch-action:none}
 .crow{display:flex;align-items:center;gap:8px;margin-top:8px}
-.crow input[type=text]{width:84px;background:var(--in);border:1px solid var(--ln);border-radius:5px;padding:3px 6px;font-variant-numeric:tabular-nums}
+.crow input[type=text]{flex:none;width:84px;background:var(--in);border:1px solid var(--ln);border-radius:5px;padding:3px 6px;font-variant-numeric:tabular-nums}
 .crow .big{width:28px;height:28px;border-radius:5px;border:1px solid var(--ln)}
 .sw{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;margin-top:8px}
 .sw button{aspect-ratio:1;border:1px solid var(--ln);border-radius:3px;padding:0}
@@ -158,6 +163,7 @@ svg.i{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke
   </nav>
   <div id="stage"><canvas id="vc"></canvas></div>
   <aside id="panels">
+   <section class="pnl" id="pNav"><h3>Navigator</h3><canvas id="navc"></canvas><div class="navz"><button id="navout" title="Zoom out" aria-label="Zoom out">−</button><input type="range" id="navzr" min="0" max="1000" aria-label="Zoom"><button id="navin" title="Zoom in" aria-label="Zoom in">+</button><output id="navzv"></output></div></section>
    <section class="pnl" id="pColor"><h3>Color</h3><canvas id="sv" width="260" height="120"></canvas><canvas id="hue" width="260" height="12"></canvas>
     <div class="crow"><div class="big" id="cbig"></div><input type="text" id="hex" aria-label="Foreground hex" maxlength="7"><span style="color:var(--mut);font-size:12px">Alt-click a swatch for background</span></div><div class="sw" id="sw"></div></section>
    <section class="pnl" id="pInfo"><h3>Info</h3><div id="info"></div></section>
@@ -200,6 +206,9 @@ const BLENDS=[['source-over','Normal'],['darken','Darken'],['multiply','Multiply
 const vc=$('#vc'),stage=$('#stage'),VX=vc.getContext('2d');let VW=800,VH=600,DIRTY=1;
 const COMP=mk(1,1);let TMP=mk(1,1),BUF2=mk(1,1);
 const AL=()=>S.layers[S.ai];
+const MAC=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
+/* On Mac, Cmd-click works as Alt/Option-click for every tool (Move keeps Cmd-click = pick layer) */
+const AE=e=>MAC&&e.metaKey&&!e.altKey&&S.tool!=='move'?new Proxy(e,{get:(t,k)=>k==='altKey'?true:k==='metaKey'?false:(typeof t[k]==='function'?t[k].bind(t):t[k])}):e;
 
 /* ---------- icons ---------- */
 const IC={
@@ -351,10 +360,10 @@ let rq=0;function req(d=1){if(d)DIRTY=1;if(!rq)rq=requestAnimationFrame(()=>{rq=
 let CHK=null;function chk(){if(CHK)return CHK;const c=mk(16,16),x=X(c);x.fillStyle='#fff';x.fillRect(0,0,16,16);x.fillStyle='#d6d6d6';x.fillRect(0,0,8,8);x.fillRect(8,8,8,8);CHK=VX.createPattern(c,'repeat');return CHK}
 function compose(){if(COMP.width!==S.W||COMP.height!==S.H){COMP.width=S.W;COMP.height=S.H}const x=X(COMP);x.globalCompositeOperation='source-over';x.globalAlpha=1;x.clearRect(0,0,S.W,S.H);for(const L of S.layers){if(!L.vis)continue;x.globalAlpha=L.op/100;x.globalCompositeOperation=L.bl;x.drawImage(S.live&&S.live.L===L?S.live.c:L.c,0,0)}x.globalAlpha=1;x.globalCompositeOperation='source-over';DIRTY=0;return COMP}
 function draw(){const r=stage.getBoundingClientRect(),dpr=devicePixelRatio||1;VW=r.width;VH=r.height;const pw=Math.round(VW*dpr),ph=Math.round(VH*dpr);if(vc.width!==pw||vc.height!==ph){vc.width=pw;vc.height=ph}
- if(DIRTY)compose();const g=VX,m=VM(),D=new DOMMatrix([dpr,0,0,dpr,0,0]);g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);
+ const NDIRTY=DIRTY;if(DIRTY)compose();const g=VX,m=VM(),D=new DOMMatrix([dpr,0,0,dpr,0,0]);g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);
  g.setTransform(D.multiply(m));g.shadowColor='rgba(0,0,0,.35)';g.shadowBlur=18;g.fillStyle='#fff';g.fillRect(0,0,S.W,S.H);g.shadowBlur=0;g.shadowColor='transparent';
  const p=chk();p.setTransform(new DOMMatrix().scale(1/S.zoom));g.fillStyle=p;g.fillRect(0,0,S.W,S.H);g.imageSmoothingEnabled=S.zoom<2;g.drawImage(COMP,0,0);
- g.setTransform(D);drawOv(g,m,D)}
+ g.setTransform(D);drawOv(g,m,D);drawNav(NDIRTY)}
 function drawOv(g,m,D){const z=S.zoom,T=(x,y)=>m.transformPoint({x,y}),inDoc=f=>{g.save();g.setTransform(D.multiply(m));f();g.restore()};g.lineWidth=1;
  if(S.show.grid)inDoc(()=>{const s=S.W>1500?100:50;g.strokeStyle='rgba(45,140,240,.35)';g.lineWidth=1/z;g.beginPath();for(let x=s;x<S.W;x+=s){g.moveTo(x,0);g.lineTo(x,S.H)}for(let y=s;y<S.H;y+=s){g.moveTo(0,y);g.lineTo(S.W,y)}g.stroke()});
  if(S.selPath&&S.show.edges){const p=new Path2D();p.addPath(S.selPath,m);ants(g,p)}
@@ -383,6 +392,17 @@ function cross(g,p,r){g.beginPath();g.moveTo(p.x-r,p.y);g.lineTo(p.x+r,p.y);g.mo
 function label(g,t,x,y){g.font='500 11px Inter';const w=g.measureText(t).width;g.fillStyle='rgba(20,20,22,.85)';g.fillRect(x,y-11,w+10,18);g.fillStyle='#fff';g.textBaseline='middle';g.fillText(t,x+5,y-2)}
 const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
 function rectOf(a,b){return{x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)}}
+/* ---------- navigator ---------- */
+const NAV=$('#navc'),NX=NAV.getContext('2d'),NT=document.createElement('canvas'),LZ0=Math.log(.02),LZ1=Math.log(64);
+function navFit(){const w=NAV.clientWidth,h=NAV.clientHeight,s=Math.min((w-8)/S.W,(h-8)/S.H);return{s,ox:(w-S.W*s)/2,oy:(h-S.H*s)/2,w,h}}
+function drawNav(dirty){if($('#pNav').hidden||!NAV.clientWidth)return;const dpr=devicePixelRatio||1,f=navFit(),pw=Math.round(f.w*dpr),ph=Math.round(f.h*dpr);if(NAV.width!==pw||NAV.height!==ph){NAV.width=pw;NAV.height=ph;dirty=1}
+ const tw=Math.max(1,Math.round(S.W*f.s*dpr)),th=Math.max(1,Math.round(S.H*f.s*dpr));if(dirty||NT.width!==tw||NT.height!==th){NT.width=tw;NT.height=th;const t=NT.getContext('2d');t.fillStyle='#fff';t.fillRect(0,0,tw,th);t.imageSmoothingQuality='medium';t.drawImage(COMP,0,0,tw,th)}
+ const g=NX;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,f.w,f.h);g.drawImage(NT,f.ox,f.oy,S.W*f.s,S.H*f.s);
+ const inv=VM().inverse(),q=[[0,0],[VW,0],[VW,VH],[0,VH]].map(([x,y])=>{const p=inv.transformPoint({x,y});return[f.ox+p.x*f.s,f.oy+p.y*f.s]});
+ g.beginPath();g.rect(0,0,f.w,f.h);q.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle='rgba(0,0,0,.4)';g.fill('evenodd');
+ g.beginPath();q.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.lineWidth=1.5;g.strokeStyle='#ff3b30';g.stroke();
+ const zr=$('#navzr');if(document.activeElement!==zr)zr.value=Math.round((Math.log(S.zoom)-LZ0)/(LZ1-LZ0)*1000);$('#navzv').textContent=Math.round(S.zoom*1000)/10+'%'}
+function navTo(e){const r=NAV.getBoundingClientRect(),f=navFit(),p={x:cl((e.clientX-r.left-f.ox)/f.s,0,S.W),y:cl((e.clientY-r.top-f.oy)/f.s,0,S.H)};S.px=S.py=0;const q=VM().transformPoint(p);S.px=VW/2-q.x;S.py=VH/2-q.y;req(0);styleTE()}
 setInterval(()=>{if(S.selPath||S.ov){S.ant=(S.ant+1)%8;req(0)}},140);
 
 /* ---------- sampling ---------- */
@@ -576,12 +596,12 @@ const TD={
 function dabEach0(q,r,cb){const x0=Math.max(0,Math.floor(q.x-r)),y0=Math.max(0,Math.floor(q.y-r)),x1=Math.min(S.W-1,Math.ceil(q.x+r)),y1=Math.min(S.H-1,Math.ceil(q.y+r));for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(Math.hypot(x+.5-q.x,y+.5-q.y)<=r)cb(y*S.W+x)}
 
 /* ---------- pointer ---------- */
-vc.addEventListener('pointerdown',e=>{if(e.button===2)return;closeMenus();$$('.note').forEach(n=>n.remove());vc.setPointerCapture(e.pointerId);const p=s2d(e),r=vc.getBoundingClientRect();S.mouse=p;
+vc.addEventListener('pointerdown',e0=>{const e=AE(e0);if(e.button===2)return;closeMenus();$$('.note').forEach(n=>n.remove());vc.setPointerCapture(e.pointerId);const p=s2d(e),r=vc.getBoundingClientRect();S.mouse=p;
  if(spaceDown||e.button===1||S.tool==='hand'){drag={pan:1,sx:e.clientX,sy:e.clientY,px:S.px,py:S.py};vc.style.cursor='grabbing';return}
  if(TE&&!['htype','vtype','htmask','vtmask'].includes(S.tool)){commitText()}
  const t=TD[S.tool];if(!t)return;if(!AL()&&!['hand','zoom','rotview','eye'].includes(S.tool))return;drag={t,p0:p,last:p,cx:r.left+VW/2,cy:r.top+VH/2};try{t.down&&t.down(p,e)}catch(err){console.error(err);toast('Something went wrong with that action')}req()});
-vc.addEventListener('pointermove',e=>{const p=s2d(e);S.mouse=p;S.hover=true;if(drag){if(drag.pan){S.px=drag.px+e.clientX-drag.sx;S.py=drag.py+e.clientY-drag.sy;styleTE();req(0)}else{try{drag.t.move&&drag.t.move(p,e)}catch(err){console.error(err)}drag.last=p;req()}}else{TD[S.tool]?.hover?.(p);if(SIZED.has(S.tool)||S.cloneShow)req(0)}updInfo()});
-const endDrag=e=>{if(!drag)return;const d=drag;drag=null;if(d.pan){setCursor();return}drag=d;try{d.t.up&&d.t.up(s2d(e),e)}catch(err){console.error(err);S.live=null;ST=null;PX=null}drag=null;S.cloneShow=null;req()};
+vc.addEventListener('pointermove',e0=>{const e=AE(e0);const p=s2d(e);S.mouse=p;S.hover=true;if(drag){if(drag.pan){S.px=drag.px+e.clientX-drag.sx;S.py=drag.py+e.clientY-drag.sy;styleTE();req(0)}else{try{drag.t.move&&drag.t.move(p,e)}catch(err){console.error(err)}drag.last=p;req()}}else{TD[S.tool]?.hover?.(p);if(SIZED.has(S.tool)||S.cloneShow)req(0)}updInfo()});
+const endDrag=e0=>{const e=AE(e0);if(!drag)return;const d=drag;drag=null;if(d.pan){setCursor();return}drag=d;try{d.t.up&&d.t.up(s2d(e),e)}catch(err){console.error(err);S.live=null;ST=null;PX=null}drag=null;S.cloneShow=null;req()};
 vc.addEventListener('pointerup',endDrag);vc.addEventListener('pointercancel',endDrag);
 vc.addEventListener('pointerleave',()=>{S.hover=false;req(0)});
 vc.addEventListener('dblclick',e=>TD[S.tool]?.dbl?.(s2d(e)));
@@ -662,7 +682,7 @@ function pickerDrag(el,fn){el.addEventListener('pointerdown',e=>{el.setPointerCa
 pickerDrag($('#sv'),e=>{const r=$('#sv').getBoundingClientRect();HSV[1]=cl((e.clientX-r.left)/r.width,0,1);HSV[2]=1-cl((e.clientY-r.top)/r.height,0,1);S.fg=rgb2hex(...hsv2rgb(...HSV));updColors(1)});
 pickerDrag($('#hue'),e=>{const r=$('#hue').getBoundingClientRect();HSV[0]=cl((e.clientX-r.left)/r.width,0,.999);S.fg=rgb2hex(...hsv2rgb(...HSV));updColors(1)});
 $('#hex').addEventListener('change',e=>{const v=e.target.value.trim();if(/^#?[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v)){S.fg='#'+v.replace('#','');S.fg=rgb2hex(...hex2rgb(S.fg));updColors()}else e.target.value=S.fg});
-['#1d2b3a','#000000','#ffffff','#7f7f7f','#e63946','#f77f00','#fcbf49','#2a9d8f','#06d6a0','#118ab2','#7b5cff','#ef476f','#5c3d2e','#c9a227','#9bc53d','#264653','#a8dadc','#f1faee','#ffb4a2','#6d597a','#355070','#e56b6f','#b56576','#eaac8b'].forEach(c=>{const b=ce('button');b.style.background=c;b.title=c+' — click for foreground, Alt-click for background';b.addEventListener('click',e=>{if(e.altKey)S.bg=c;else S.fg=c;updColors()});$('#sw').append(b)});
+['#1d2b3a','#000000','#ffffff','#7f7f7f','#e63946','#f77f00','#fcbf49','#2a9d8f','#06d6a0','#118ab2','#7b5cff','#ef476f','#5c3d2e','#c9a227','#9bc53d','#264653','#a8dadc','#f1faee','#ffb4a2','#6d597a','#355070','#e56b6f','#b56576','#eaac8b'].forEach(c=>{const b=ce('button');b.style.background=c;b.title=c+' — click for foreground, Alt-click for background';b.addEventListener('click',e=>{if(e.altKey||(MAC&&e.metaKey))S.bg=c;else S.fg=c;updColors()});$('#sw').append(b)});
 let CPT='fg';$('#fgsw').addEventListener('click',()=>{CPT='fg';$('#cpick').value=S.fg;$('#cpick').click()});$('#bgsw').addEventListener('click',()=>{CPT='bg';$('#cpick').value=S.bg;$('#cpick').click()});
 $('#cpick').addEventListener('input',e=>{S[CPT]=e.target.value;updColors()});
 const swapC=()=>{[S.fg,S.bg]=[S.bg,S.fg];updColors()},defC=()=>{S.fg='#000000';S.bg='#ffffff';updColors()};$('#swapc').addEventListener('click',swapC);$('#defc').addEventListener('click',defC);$('#tbcols').addEventListener('click',toggleCols);
@@ -672,6 +692,10 @@ $$('.tabs button').forEach(b=>b.addEventListener('click',()=>{$$('.tabs button')
 const footBtn=(el,icon,title,fn)=>{const b=ce('button','',svg(icon));b.title=title;b.setAttribute('aria-label',title);b.addEventListener('click',fn);$(el).append(b)};
 footBtn('#lfoot','up','Move layer up',()=>arrange(1));footBtn('#lfoot','down','Move layer down',()=>arrange(-1));footBtn('#lfoot','merge','Merge Down',mergeDown);footBtn('#lfoot','dup','Duplicate Layer',dupLayer);footBtn('#lfoot','plus','New Layer',()=>{addLayer();push('New Layer')});footBtn('#lfoot','trash','Delete Layer',delLayer);
 footBtn('#pfoot','fillp','Fill path with foreground color',fillPath);footBtn('#pfoot','strokep','Stroke path with brush',strokePath);footBtn('#pfoot','selp','Load path as selection',pathToSel);footBtn('#pfoot','trash','Delete path',delPath);
+pickerDrag(NAV,navTo);
+NAV.addEventListener('wheel',e=>{e.preventDefault();setZoom(S.zoom*Math.exp(-e.deltaY*.0025))},{passive:false});
+$('#navzr').addEventListener('input',e=>setZoom(Math.exp(LZ0+e.target.value/1000*(LZ1-LZ0))));
+$('#navin').addEventListener('click',()=>zoomStep(1));$('#navout').addEventListener('click',()=>zoomStep(-1));
 $('#pnbtn').addEventListener('click',()=>document.body.classList.toggle('pnopen'));
 
 /* ---------- layer ops ---------- */
@@ -788,7 +812,7 @@ function strokeDlg(){if(!S.sel)return toast('Make a selection to stroke');simple
 function colorRangeDlg(){const d=compData(),vals={};let pend=0;const prev=S.sel;const run=()=>{const[R,G,B]=hex2rgb(vals.c),f=vals.f,a=new Uint8Array(S.W*S.H);for(let i=0;i<a.length;i++){const j=i*4,e=Math.max(Math.abs(d[j]-R),Math.abs(d[j+1]-G),Math.abs(d[j+2]-B));a[i]=e<=f?255:e<=f*1.5?255*(1-(e-f)/(f*.5+.001)):0}S.sel=maskToCanvas(a);updSel()};const sched=()=>{if(!pend)pend=requestAnimationFrame(()=>{pend=0;run()})};
  const b=fieldEls([{k:'c',l:'Sampled color',t:'color',v:S.fg},R_('f','Fuzziness',0,200,40)],vals,sched);dlg({title:'Color Range',body:b,ok:()=>{S.prevSel=prev;push('Color Range')},cancel:()=>{S.sel=prev;updSel()}});sched()}
 function divideSlices(){simpleDlg('Divide Slice',[R_('c','Columns',1,20,3),R_('r','Rows',1,20,2)],v=>{S.slices=[];for(let j=0;j<v.r;j++)for(let i=0;i<v.c;i++){const x=Math.round(i*S.W/v.c),y=Math.round(j*S.H/v.r);S.slices.push({x,y,w:Math.round((i+1)*S.W/v.c)-x,h:Math.round((j+1)*S.H/v.r)-y})}push('Divide Slice')})}
-function shortcutsDlg(){const k=[['Tools','V M L W C I J B S Y E G O P T A U H R Z — Shift+key cycles a tool group; hold or right-click a toolbar button for its hidden tools'],['Space + drag','Pan (with any tool)'],['Ctrl/⌘ + scroll, pinch','Zoom at the pointer'],['[  ]','Brush size down / up'],['X / D','Swap colors / default black & white'],['Alt + click','Pick a color (paint tools) · set source (Clone, Healing) · subtract (selection tools)'],['Ctrl+Z / Ctrl+Shift+Z','Undo / Redo'],['Ctrl+A / Ctrl+D / Ctrl+Shift+D / Ctrl+Shift+I','Select All / Deselect / Reselect / Inverse'],['Ctrl+C / X / V','Copy / Cut / Paste as new layer'],['Ctrl+J / Ctrl+E / Ctrl+Shift+E','Duplicate layer / Merge Down / Merge Visible'],['Ctrl+T','Transform'],['Ctrl+L / M / U / B / I','Levels / Curves / Hue-Saturation / Color Balance / Invert'],['Ctrl+F','Repeat last filter'],['Ctrl+0 / Ctrl+1 / Ctrl+ + / −','Fit / 100% / Zoom in / out'],['Enter / Esc','Commit or cancel crop, polygon lasso, type, path'],['Delete','Clear selected pixels (or delete selected slice)'],['Arrows','Nudge with the Move tool (Shift = 10 px)']];dlg({title:'Keyboard Shortcuts',wide:1,noCancel:1,okLabel:'Close',body:'<div style="display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:8px 16px">'+k.map(([a,b])=>`<b style="font-weight:600">${a}</b><span style="color:var(--mut)">${b}</span>`).join('')+'</div>'})}
+function shortcutsDlg(){const k=[['Tools','V M L W C I J B S Y E G O P T A U H R Z — Shift+key cycles a tool group; hold or right-click a toolbar button for its hidden tools'],['Space + drag','Pan (with any tool)'],['Ctrl/⌘ + scroll, pinch','Zoom at the pointer'],['[  ]','Brush size down / up'],['X / D','Swap colors / default black & white'],['Alt (⌥) or ⌘ + click','Pick a color (paint tools) · set source (Clone, Healing) · subtract (selection tools)'],['Ctrl+Z / Ctrl+Shift+Z','Undo / Redo'],['Ctrl+A / Ctrl+D / Ctrl+Shift+D / Ctrl+Shift+I','Select All / Deselect / Reselect / Inverse'],['Ctrl+C / X / V','Copy / Cut / Paste as new layer'],['Ctrl+J / Ctrl+E / Ctrl+Shift+E','Duplicate layer / Merge Down / Merge Visible'],['Ctrl+T','Transform'],['Ctrl+L / M / U / B / I','Levels / Curves / Hue-Saturation / Color Balance / Invert'],['Ctrl+F','Repeat last filter'],['Ctrl+0 / Ctrl+1 / Ctrl+ + / −','Fit / 100% / Zoom in / out'],['Enter / Esc','Commit or cancel crop, polygon lasso, type, path'],['Delete','Clear selected pixels (or delete selected slice)'],['Arrows','Nudge with the Move tool (Shift = 10 px)']];dlg({title:'Keyboard Shortcuts',wide:1,noCancel:1,okLabel:'Close',body:'<div style="display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:8px 16px">'+k.map(([a,b])=>`<b style="font-weight:600">${a}</b><span style="color:var(--mut)">${b}</span>`).join('')+'</div>'})}
 
 /* ---------- clipboard / io ---------- */
 function copySel(cut){const L=AL();if(!L)return;const b=S.sb||{x0:0,y0:0,x1:S.W-1,y1:S.H-1},w=b.x1-b.x0+1,h=b.y1-b.y0+1,c=mk(w,h),x=X(c);x.drawImage(L.c,-b.x0,-b.y0);if(S.sel){x.globalCompositeOperation='destination-in';x.drawImage(S.sel,-b.x0,-b.y0)}S.clip={c,x:b.x0,y:b.y0};
@@ -822,7 +846,7 @@ const MENUS=[
  ['Select',[['All','Ctrl+A',selAll],['Deselect','Ctrl+D',deselect],['Reselect','Shift+Ctrl+D',reselect],['Inverse','Shift+Ctrl+I',inverse],'-',['Color Range…','',colorRangeDlg],['Load Layer Transparency','',()=>{S.prevSel=S.sel;S.sel=clone(AL().c);updSel();push('Load Selection')}],['Path to Selection','',pathToSel],'-',['Modify',null,[['Border…','',()=>modDlg('Border')],['Smooth…','',()=>modDlg('Smooth')],['Expand…','',()=>modDlg('Expand')],['Contract…','',()=>modDlg('Contract')],['Feather…','Shift+F6',()=>modDlg('Feather')]]]]],
  ['Filter',[['Last Filter','Ctrl+F',()=>{if(S.lastFilter)runFilter(S.lastFilter.key,S.lastFilter.vals);else toast('No filter applied yet')}],'-',['Blur',null,[['Gaussian Blur…','',AD('gauss')],['Motion Blur…','',AD('motion')]]],['Sharpen',null,[['Sharpen','',AD('sharpen')],['Sharpen More','',AD('sharpenMore')],['Unsharp Mask…','',AD('unsharp')]]],['Noise',null,[['Add Noise…','',AD('noise')],['Median…','',AD('median')]]],['Pixelate',null,[['Mosaic…','',AD('mosaic')]]],['Distort',null,[['Twirl…','',AD('twirl')],['Pinch…','',AD('pinch')]]],['Stylize',null,[['Emboss…','',AD('emboss')],['Find Edges','',AD('edges')]]],['Render',null,[['Clouds','',AD('clouds')],['Vignette…','',AD('vignette')]]]]],
  ['View',[['Zoom In','Ctrl++',()=>zoomStep(1)],['Zoom Out','Ctrl+−',()=>zoomStep(-1)],['Fit on Screen','Ctrl+0',()=>fit()],['100%','Ctrl+1',()=>setZoom(1)],['Reset Rotation','',()=>{S.rot=0;req(0)}],'-',[()=>(S.show.edges?'✓ ':'')+'Selection Edges','Ctrl+H',()=>{S.show.edges=!S.show.edges;req(0)}],[()=>(S.show.extras?'✓ ':'')+'Slices, Notes & Counts','',()=>{S.show.extras=!S.show.extras;req(0)}],[()=>(S.show.grid?'✓ ':'')+'Grid','Ctrl+\'',()=>{S.show.grid=!S.show.grid;req(0)}]]],
- ['Window',[...['Color','Info'].map(n=>[()=>($('#p'+n).hidden?'':'✓ ')+n,'',()=>{$('#p'+n).hidden=!$('#p'+n).hidden;updInfo()}]),[()=>($('#pTabs').hidden?'':'✓ ')+'Layers, Paths & History','F7',()=>{$('#pTabs').hidden=!$('#pTabs').hidden}],'-',['Two-Column Toolbar','',toggleCols],['Edit Toolbar…','',editToolbar],['Reset Workspace','',()=>{['pColor','pInfo','pTabs'].forEach(i=>$('#'+i).hidden=false);resetTB();updInfo()}]]],
+ ['Window',[...[['Nav','Navigator'],['Color','Color'],['Info','Info']].map(([n,l])=>[()=>($('#p'+n).hidden?'':'✓ ')+l,'',()=>{$('#p'+n).hidden=!$('#p'+n).hidden;updInfo();req(0)}]),[()=>($('#pTabs').hidden?'':'✓ ')+'Layers, Paths & History','F7',()=>{$('#pTabs').hidden=!$('#pTabs').hidden}],'-',['Two-Column Toolbar','',toggleCols],['Edit Toolbar…','',editToolbar],['Reset Workspace','',()=>{['pNav','pColor','pInfo','pTabs'].forEach(i=>$('#'+i).hidden=false);resetTB();updInfo();req(0)}]]],
  ['Help',[['Keyboard Shortcuts…','',shortcutsDlg],['All ailona.io tools','',()=>{location.href='https://ailona.io'}],['Photoshop tool names (source)','',()=>{dlg({title:'About the tool set',noCancel:1,okLabel:'Close',body:'<p style="margin:0">The toolbar follows the Photoshop tool list from <a href="https://fixthephoto.com/photoshop-tool-names.html" style="color:var(--ac)">fixthephoto.com/photoshop-tool-names</a>. The two 3D material tools are left out because they need 3D models.</p>'})}]]]];
 const ACT=[];
 function itemsHTML(items){return items.map(it=>{if(it==='-')return'<div class="sep"></div>';const[l,k,f]=it,lab=typeof l==='function'?l():l;if(Array.isArray(f))return`<div class="mi sub" tabindex="0">${esc(lab)}<span class="arr">▸</span><div class="subm">${itemsHTML(f)}</div></div>`;ACT.push(f);return`<button class="mi" data-a="${ACT.length-1}">${esc(lab)}${k?'<kbd>'+esc(k)+'</kbd>':''}</button>`}).join('')}
@@ -875,6 +899,7 @@ function sampleImage(){const W=1400,H=900,c=mk(W,H),x=X(c),r=rnd(42);let g=x.cre
 
 /* ---------- boot ---------- */
 try{const p=JSON.parse(localStorage.getItem('lumen.tb')||'null');if(p){HIDDEN=new Set(p.h||[]);if(p.two)$('#tb').classList.add('two')}}catch(e){}
+if(MAC){const mk2=t=>t.replace(/Alt-click/g,'⌥/⌘-click').replace(/Shift\+Alt/g,'Shift+⌥').replace(/\bAlt\b/g,'⌥/⌘');for(const k in TM)TM[k][2]=mk2(TM[k][2]);$$('#pColor .crow span').forEach(e=>e.textContent=mk2(e.textContent));$$('#sw button').forEach(b=>b.title=mk2(b.title))}
 renderToolbar();updColors();
 requestAnimationFrame(()=>{newDoc(1400,900,null,'Lakeside dusk (sample)',sampleImage());const L=addLayer('Layer 1');push('New Layer');S.ai=S.layers.indexOf(L);renderLayers();buildOpts();setCursor();$('#sth').textContent='Sample image — open your own with File › Open, or drop one onto the canvas. '+TM[S.tool][2];updInfo()});
 }
