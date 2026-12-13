@@ -1,7 +1,7 @@
 // Right-hand panel: properties of the selection, or defaults for the active tool.
-import { S, emit, commit, selected, objById, pageById, pageIndex, displayRot } from './state.js';
-import { refreshObjects, fitTextHeight, deleteSelection, duplicateSelection, uniqueFieldName } from './viewer.js';
-import { icon } from './icons.js';
+import { S, emit, commit, selected, objById, pageById, pageIndex, displayRot } from './state.js?v=202612140031';
+import { refreshObjects, fitTextHeight, deleteSelection, duplicateSelection, uniqueFieldName } from './viewer.js?v=202612140031';
+import { icon } from './icons.js?v=202612140031';
 
 let panel;
 export const hooks = { replaceImage: null, toast: () => {} };
@@ -235,7 +235,7 @@ function multiPanel(list) {
 }
 
 const TOOL_TIPS = {
-  select: 'Click an object to select it. Drag to move, use the handles to resize, Shift-click to select several. Double-click text to edit it.',
+  select: 'Click any text, in the PDF or added by you, to edit it right there. Drag to move or select, use the handles to resize, Shift-click to select several.',
   textsel: 'Drag across the page to select its text, then copy with Ctrl+C.',
   text: 'Click anywhere on a page to start typing.',
   edittext: 'Click any line of the original text and type. When you download, the PDF itself is changed: the old words are replaced in the same font.',

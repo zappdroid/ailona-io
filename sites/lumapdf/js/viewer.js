@@ -1,7 +1,7 @@
 // The workspace: page canvases (pdf.js), the editing layer, and every pointer interaction.
-import { pdfjsLib, textItems } from './load.js';
-import { S, emit, commit, uid, pageById, pageIndex, objById, objsOn, displayRot, resolveText } from './state.js';
-import { icon } from './icons.js';
+import { pdfjsLib, textItems } from './load.js?v=202612140031';
+import { S, emit, commit, uid, pageById, pageIndex, objById, objsOn, displayRot, resolveText } from './state.js?v=202612140031';
+import { icon } from './icons.js?v=202612140031';
 
 let scrollEl, docEl, io;
 const pageEls = new Map();      // page id -> element
@@ -364,7 +364,7 @@ export function uniqueFieldName(base = 'field') {
 }
 
 // ---------- text editing ----------
-export function startEditing(id, caretEnd = true) {
+export function startEditing(id, caretEnd = true, at = null) {
   const o = objById(id); if (!o || o.type !== 'text') return;
   if (o.tpl) { hooks.toast('Page-number text is generated. Change it in Document → Page numbers.'); return; }
   S.ui.editing = id; S.ui.selection = [id]; refreshObjects(); emit({ selection: true });
@@ -372,7 +372,13 @@ export function startEditing(id, caretEnd = true) {
   try { n.contentEditable = 'plaintext-only'; } catch { n.contentEditable = 'true'; }
   if (n.contentEditable !== 'plaintext-only') n.contentEditable = 'true';
   n.focus();
-  if (caretEnd) { const r = document.createRange(); r.selectNodeContents(n); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  let r = null;
+  if (at) {                                   // put the caret where the user clicked
+    if (document.caretPositionFromPoint) { const cp = document.caretPositionFromPoint(at.x, at.y); if (cp && n.contains(cp.offsetNode)) { r = document.createRange(); r.setStart(cp.offsetNode, cp.offset); } }
+    else if (document.caretRangeFromPoint) { const cr = document.caretRangeFromPoint(at.x, at.y); if (cr && n.contains(cr.startContainer)) r = cr; }
+  }
+  if (!r && caretEnd) { r = document.createRange(); r.selectNodeContents(n); }
+  if (r) { r.collapse(!at); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
   n.oninput = () => { o.text = n.innerText.replace(/\n$/, ''); fitTextHeight(o, n); };
   n.onblur = () => setTimeout(() => { if (S.ui.editing === id) stopEditing(); }, 0);
 }
@@ -420,12 +426,10 @@ function onPointerDown(e) {
   if (handle && objNode) return startResize(e, page, objById(objNode.dataset.id), handle.dataset.h);
   if (objNode && (tool === 'select' || (tool === 'text' && objById(objNode.dataset.id)?.type === 'text'))) {
     const o = objById(objNode.dataset.id);
-    if (tool === 'text' || (S.ui.selection.length === 1 && S.ui.selection[0] === o.id && o.type === 'text' && !e.shiftKey && e.detail === 1 && objNode._armed)) {
-      e.preventDefault(); return startEditing(o.id);
-    }
+    if (tool === 'text') { e.preventDefault(); return startEditing(o.id, true, { x: e.clientX, y: e.clientY }); }
     if (e.shiftKey) { select(S.ui.selection.includes(o.id) ? S.ui.selection.filter(x => x !== o.id) : [...S.ui.selection, o.id]); return; }
     if (!S.ui.selection.includes(o.id)) select([o.id]);
-    return startMove(e, page, objNode);
+    return startMove(e, page, objNode, o);
   }
   if (S.ui.editing) stopEditing();
   e.preventDefault();
@@ -433,7 +437,7 @@ function onPointerDown(e) {
   switch (tool) {
     case 'select': return startMarquee(e, page, pt);
     case 'text': return createText(page, pt);
-    case 'edittext': return editExistingText(page, pt);
+    case 'edittext': return editExistingText(page, pt, { at: { x: e.clientX, y: e.clientY } });
     case 'note': return createAt(page, pt, { type: 'note', w: 20, h: 20, text: '', color: S.style.noteColor }, true);
     case 'image': return hooks.onCreateImage?.(page, pt);
     case 'signature': return hooks.onCreateSignature?.(page, pt);
@@ -449,22 +453,22 @@ function track(onMove, onUp) {
   window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
 }
 
-function startMove(e, page, objNode) {
+function startMove(e, page, objNode, target) {
   const sx = e.clientX, sy = e.clientY;
   const items = S.ui.selection.map(objById).filter(Boolean).map(o => ({ o, x: o.x, y: o.y, page: pageById(o.page) }));
   const covers = items.map(it => it.o.cover && objById(it.o.cover)).filter(Boolean).map(c => ({ o: c, x: c.x, y: c.y, page: pageById(c.page) }));
   const all = [...items, ...covers.filter(c => !items.some(i => i.o.id === c.o.id))];
   let moved = false;
-  objNode._armed = false;
   track(ev => {
     const dx = ev.clientX - sx, dy = ev.clientY - sy;
     if (!moved && Math.hypot(dx, dy) < 3) return;
     moved = true;
     all.forEach(it => { const d = deltaBase(dx, dy, it.page); it.o.x = it.x + d.x; it.o.y = it.y + d.y; });
     refreshObjects(); emit({ moving: true });
-  }, () => {
-    if (moved) { commit('Move'); emit({ selection: true }); }
-    else objNode._armed = true;   // a second click on a selected text box starts editing
+  }, ev => {
+    if (moved) { commit('Move'); emit({ selection: true }); return; }
+    // a plain click on a text box edits it, caret where you clicked; dragging moves it
+    if (target && target.type === 'text' && !e.shiftKey && S.ui.selection.length === 1) startEditing(target.id, true, { x: ev.clientX, y: ev.clientY });
   });
 }
 
@@ -506,10 +510,13 @@ function startMarquee(e, page, p0) {
   track(ev => {
     p1 = toBase(ev, page); const z = S.ui.zoom;
     Object.assign(box.style, { left: Math.min(p0.x, p1.x) * z + 'px', top: Math.min(p0.y, p1.y) * z + 'px', width: Math.abs(p1.x - p0.x) * z + 'px', height: Math.abs(p1.y - p0.y) * z + 'px' });
-  }, () => {
+  }, ev => {
     box.remove();
     const x0 = Math.min(p0.x, p1.x), x1 = Math.max(p0.x, p1.x), y0 = Math.min(p0.y, p1.y), y1 = Math.max(p0.y, p1.y);
-    if (x1 - x0 < 2 && y1 - y0 < 2) return;
+    if (x1 - x0 < 2 && y1 - y0 < 2) {          // a click (not a drag) on the PDF's own text edits that line
+      if (page.src && !e.shiftKey) editExistingText(page, p0, { quiet: true, at: { x: ev.clientX, y: ev.clientY } });
+      return;
+    }
     const hit = objsOn(page.id).filter(o => o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0).map(o => o.id);
     select(hit, e.shiftKey);
   });
@@ -632,7 +639,7 @@ export function createAt(page, pt, props, center = false) {
   return o;
 }
 
-function createText(page, pt, extra = {}) {
+function createText(page, pt, extra = {}, at = null) {
   const st = S.style;
   const o = { id: uid(), page: page.id, type: 'text', text: '', x: pt.x, y: pt.y - st.size * 0.75, w: 220, h: st.size * st.lineHeight + TEXT_PAD * 2, rot: uprightRot(page),
     font: st.font, size: st.size, color: st.color, bold: st.bold, italic: st.italic, underline: st.underline, align: st.align, lineHeight: st.lineHeight, opacity: 1, bg: '', ...extra };
@@ -640,21 +647,21 @@ function createText(page, pt, extra = {}) {
   S.ui.selection = [o.id];
   refreshObjects();
   hooks.afterCreate(o, false);
-  requestAnimationFrame(() => startEditing(o.id));
+  requestAnimationFrame(() => startEditing(o.id, true, at));
   return o;
 }
 
-async function editExistingText(page, pt) {
-  if (!page.src) { hooks.toast('This page has no original text to edit. Use Add text instead.'); return; }
+async function editExistingText(page, pt, { quiet = false, at = null } = {}) {
+  if (!page.src) { if (!quiet) hooks.toast('This page has no original text to edit. Use Add text instead.'); return; }
   const items = await textItems(page);
   const it = items.find(t => pt.x >= t.x - 1 && pt.x <= t.x + t.w + 1 && pt.y >= t.y - 1 && pt.y <= t.y + t.h + 1);
-  if (!it) { hooks.toast('Click directly on a line of text in the PDF.'); return; }
+  if (!it) { if (!quiet) hooks.toast('Click directly on a line of text in the PDF.'); return; }
   if (!it.upright) { hooks.toast("Rotated text can't be edited yet. Cover it with Whiteout and add new text instead."); return; }
   const v = page.view;
   const rect = [it.x + v[0], v[3] - (it.y + it.h), it.x + it.w + v[0], v[3] - it.y].map(n => +n.toFixed(2));
   // Already editing this run? Reopen that edit instead of stacking a second one.
   const prev = S.doc.objects.find(o => o.orig && o.orig.src === page.src && o.orig.idx === page.idx && o.page === page.id && o.orig.rect.every((n, i) => Math.abs(n - rect[i]) < 0.5));
-  if (prev) { startEditing(prev.id); return; }
+  if (prev) { startEditing(prev.id, true, at); return; }
   // Editor-only cover hides the old pixels on screen; the real text is replaced on the server when saving.
   const cy = it.y - it.size * 0.08, cb = it.y + it.size * 1.32;     // ascenders to descenders
   const cover = { id: uid(), page: page.id, type: 'whiteout', color: '#ffffff', x: it.x - 1.5, y: cy, w: it.w + 3 + it.size * 0.25, h: cb - cy, rot: 0, opacity: 1, locked: true, editorOnly: true };
@@ -667,7 +674,7 @@ async function editExistingText(page, pt) {
     text: it.str, font: it.family, size: +s.toFixed(2), color, bold: it.bold, cssFont: it.fontName, italic: false, underline: false, align: 'left', lineHeight: lh, rot: 0,
     x, y, w: it.w + TEXT_PAD * 2, h: lh * s + TEXT_PAD * 2, cover: cover.id,
     orig: { src: page.src, idx: page.idx, rect, text: it.str, x, y, size: +s.toFixed(2), family: it.family, bold: it.bold, color },
-  });
+  }, at);
 }
 
 // Colour of a text run, read from the rendered page (pdf.js text content has no colour).

@@ -1,12 +1,12 @@
 // LumaPDF — app shell: home screen, toolbar, page sidebar, menus, shortcuts and file I/O.
-import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js';
-import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib } from './load.js';
-import * as V from './viewer.js';
-import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js';
-import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError } from './export.js';
-import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog } from './dialogs.js';
-import { saveSession, loadSession, clearSession } from './session.js';
-import { icon, hydrateIcons } from './icons.js';
+import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612140031';
+import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib } from './load.js?v=202612140031';
+import * as V from './viewer.js?v=202612140031';
+import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612140031';
+import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError } from './export.js?v=202612140031';
+import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog } from './dialogs.js?v=202612140031';
+import { saveSession, loadSession, clearSession } from './session.js?v=202612140031';
+import { icon, hydrateIcons } from './icons.js?v=202612140031';
 
 const $ = s => document.querySelector(s);
 const body = document.body;
@@ -185,7 +185,7 @@ function setTab(t) {
     : it.id ? `<button class="tool ${S.ui.tool === it.id ? 'on' : ''}" data-tool="${it.id}" title="${it.label}${it.key ? ' (' + it.key + ')' : ''}">${icon(it.icon, 20)}<span>${it.label}</span></button>`
       : `<button class="tool" data-act="${it.act}" title="${it.label}">${icon(it.icon, 20)}<span>${it.label}</span></button>`).join('');
 }
-const HINTS = { select: 'Select, move and resize. Double-click text to edit.', textsel: 'Drag over the page to select text, then Ctrl+C.', text: 'Click on a page to type.', edittext: 'Click existing text to rewrite it.', image: 'Click where the image should go.', signature: 'Click where your signature should go.', whiteout: 'Drag to cover content.', redact: 'Drag over content to remove it permanently on download.', highlight: 'Drag over text to highlight.', underline: 'Drag over text to underline.', strike: 'Drag over text to strike out.', note: 'Click to add a sticky note.', link: 'Drag over the clickable area.', pen: 'Draw freehand.', line: 'Drag to draw. Shift snaps to 45°.', arrow: 'Drag to draw. Shift snaps to 45°.', rect: 'Drag to draw a rectangle.', ellipse: 'Drag to draw an ellipse.' };
+const HINTS = { select: 'Click any text to edit it. Drag to move or select.', textsel: 'Drag over the page to select text, then Ctrl+C.', text: 'Click on a page to type.', edittext: 'Click any line of the PDF to rewrite it.', image: 'Click where the image should go.', signature: 'Click where your signature should go.', whiteout: 'Drag to cover content.', redact: 'Drag over content to remove it permanently on download.', highlight: 'Drag over text to highlight.', underline: 'Drag over text to underline.', strike: 'Drag over text to strike out.', note: 'Click to add a sticky note.', link: 'Drag over the clickable area.', pen: 'Draw freehand.', line: 'Drag to draw. Shift snaps to 45°.', arrow: 'Drag to draw. Shift snaps to 45°.', rect: 'Drag to draw a rectangle.', ellipse: 'Drag to draw an ellipse.' };
 function setTool(t) {
   if (S.ui.editing) V.stopEditing();
   S.ui.tool = t;
