@@ -1,12 +1,12 @@
 // LumaPDF — app shell: home screen, toolbar, page sidebar, menus, shortcuts and file I/O.
-import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612140121';
-import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612140121';
-import * as V from './viewer.js?v=202612140121';
-import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612140121';
-import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf } from './export.js?v=202612140121';
-import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog } from './dialogs.js?v=202612140121';
-import { saveSession, loadSession, clearSession } from './session.js?v=202612140121';
-import { icon, hydrateIcons } from './icons.js?v=202612140121';
+import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612140129';
+import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612140129';
+import * as V from './viewer.js?v=202612140129';
+import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612140129';
+import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf } from './export.js?v=202612140129';
+import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog } from './dialogs.js?v=202612140129';
+import { saveSession, loadSession, clearSession } from './session.js?v=202612140129';
+import { icon, hydrateIcons } from './icons.js?v=202612140129';
 
 const $ = s => document.querySelector(s);
 const body = document.body;
