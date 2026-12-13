@@ -4,11 +4,11 @@
 import {
   PDFDocument, PDFPage, StandardFonts, rgb, degrees, BlendMode, LineCapStyle,
   PDFName, PDFString, PDFHexString, PDFTextField, PDFCheckBox, PDFRadioGroup, PDFDropdown, PDFOptionList,
-} from '../vendor/pdf-lib.esm.min.js?v=202612140031';
-import { zipSync } from '../vendor/fflate.js?v=202612140031';
-import { S, displayRot, resolveText, pageById } from './state.js?v=202612140031';
-import { openPdfProxy, pdfjsLib } from './load.js?v=202612140031';
-import { TEXT_PAD, FONT_METRICS, arrowHead } from './viewer.js?v=202612140031';
+} from '../vendor/pdf-lib.esm.min.js?v=202612140048';
+import { zipSync } from '../vendor/fflate.js?v=202612140048';
+import { S, displayRot, resolveText, pageById } from './state.js?v=202612140048';
+import { openPdfProxy, pdfjsLib } from './load.js?v=202612140048';
+import { TEXT_PAD, FONT_METRICS, arrowHead } from './viewer.js?v=202612140048';
 
 const hex = h => {
   if (!h) return undefined;
@@ -32,6 +32,22 @@ export class ExportError extends Error {}
 // The server removes the original characters from the page content and writes the new text in the
 // document's own font (or the closest installed match). Everything else is still done here.
 const EDIT_API = '/api/pdf/edit-text';
+const OCR_API = '/api/pdf/ocr';
+// Ask the server to recognise text on the listed pages (0-based) of a PDF. Returns { bytes, pages }.
+export async function ocrPdf(bytes, pages, language) {
+  const fd = new FormData();
+  fd.append('file', new Blob([bytes], { type: 'application/pdf' }), 'document.pdf');
+  fd.append('pages', pages.join(','));
+  fd.append('language', language);
+  const r = await fetch(OCR_API, { method: 'POST', body: fd });
+  if (!r.ok || !/pdf/.test(r.headers.get('content-type') || '')) {
+    let msg = 'Text recognition failed (' + r.status + ').';
+    try { msg = (await r.json()).error || msg; } catch {}
+    throw new Error(msg);
+  }
+  const done = (r.headers.get('X-LumaPDF-OCR-Pages') || '').split(',').filter(Boolean).map(Number);
+  return { bytes: new Uint8Array(await r.arrayBuffer()), pages: done };
+}
 function collectTextEdits() {
   const groups = new Map();
   for (const o of S.doc.objects) {
@@ -48,7 +64,7 @@ function collectTextEdits() {
       baseline = [bx + p.view[0], p.view[3] - by];
     }
     g.set(key, {
-      page: o.orig.idx, rect: o.orig.rect, text: o.text || '', baseline, lineHeight: o.lineHeight || 1.2,
+      page: o.orig.idx, rect: o.orig.rect, text: o.text || '', baseline, lineHeight: o.lineHeight || 1.2, scan: !!o.orig.scan,
       size: Math.abs(o.size - o.orig.size) > 0.05 ? o.size : null,
       color: (o.color || '').toLowerCase() !== (o.orig.color || '#000000') ? o.color : null,
       font: o.font !== o.orig.family ? o.font : null,

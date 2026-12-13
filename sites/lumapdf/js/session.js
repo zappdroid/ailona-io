@@ -19,7 +19,7 @@ async function tx(mode, fn) {
 export async function saveSession(S) {
   const data = {
     savedAt: Date.now(), name: S.name, doc: JSON.parse(JSON.stringify(S.doc)), formWidgets: S.formWidgets,
-    sources: [...S.sources.values()].map(s => ({ id: s.id, name: s.name, bytes: s.bytes, primary: s.primary })),
+    sources: [...S.sources.values()].map(s => ({ id: s.id, name: s.name, bytes: s.bytes, primary: s.primary, ocrPages: [...(s.ocrPages || [])] })),
     assets: [...S.assets.values()].map(a => ({ id: a.id, mime: a.mime, bytes: a.bytes, w: a.w, h: a.h })),
   };
   try { await tx('readwrite', s => s.put(data, KEY)); return true; } catch (e) { console.warn('session save failed', e); return false; }
