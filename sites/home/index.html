@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ailona.io — choose your tool</title>
+<meta name="description" content="ailona.io — LumaPixel image tools, LumaMotion video tools, LumaPDF PDF tools and LumaMonitor token monitoring.">
+<style>
+  @font-face { font-family: "Space Grotesk"; font-weight: 400; font-display: swap; src: url("fonts/space-grotesk-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url("fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Space Grotesk"; font-weight: 600; font-display: swap; src: url("fonts/space-grotesk-latin-600-normal.woff2") format("woff2"); }
+
+  html, body { margin: 0; height: 100%; background: #04050a; color: #e8f6f7; font-family: "Space Grotesk", system-ui, sans-serif; }
+  .hero { position: relative; width: 100%; height: 100vh; height: 100svh; min-height: 520px; overflow: hidden; }
+  #net { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* Invisible hit targets that sit on the aqua nodes: keyboard focus + screen readers + clicks */
+  .node-link { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%;
+               outline: none; -webkit-tap-highlight-color: transparent; }
+  .node-link:focus-visible { box-shadow: 0 0 0 2px rgba(95, 246, 236, .55); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<header class="hero" id="hero">
+  <h1 class="sr">ailona.io — choose your tool: LumaPixel, LumaMotion, LumaPDF, LumaMonitor</h1>
+  <canvas id="net" aria-hidden="true"></canvas>
+  <nav id="tools" aria-label="ailona tools"></nav>
+</header>
+
+<script>
+/* ============================================================
+   ailona.io — neural home header
+   Edit TOOLS to change names, subtitles and links.
+   ============================================================ */
+const TOOLS = [
+  { name: "LUMAPIXEL",   sub: "Image tools",      href: "https://lumapixel.ailona.io" },
+  { name: "LUMAMOTION",  sub: "Video tools",      href: "https://lumamotion.ailona.io" },
+  { name: "LUMAPDF",     sub: "PDF tools",        href: "https://lumapdf.ailona.io" },
+  { name: "LUMAMONITOR", sub: "Token monitoring", href: "https://lumamonitor.ailona.io" },
+];
+
+const params   = new URLSearchParams(location.search);
+const CAPTURE  = params.has("capture");          // deterministic render mode for video/GIF export
+const LOOP     = 16;                              // seconds — every drift is periodic in this, so loops are seamless
+const BEAT     = 0.92;                            // heartbeat period (s) ≈ 65 bpm
+const VW = 1920, VH = 1080;                       // virtual scene size
+const TAU = Math.PI * 2;
+const AQUA = [95, 246, 236], CORAL = [255, 138, 104], SILVER = [214, 222, 248];
+
+const canvas = document.getElementById("net");
+const ctx = canvas.getContext("2d");
+const nav = document.getElementById("tools");
+const touchOnly = matchMedia("(hover: none)").matches;
+
+/* ---------- seeded random ---------- */
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const gauss = r => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v); };
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+const mix = (c1, c2, t) => [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)];
+const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+
+/* ---------- heartbeat: soft "lub-dub" ---------- */
+function beat(tb) {
+  if (tb < 0) return 0;
+  const x = tb % BEAT;
+  const lub = Math.exp(-(((x - 0.13) / 0.085) ** 2));
+  const dub = 0.6 * Math.exp(-(((x - 0.37) / 0.095) ** 2));
+  return lub + dub;
+}
+
+/* ---------- sprites (glass beads, bokeh, aqua cores) ---------- */
+function sprite(size, draw) { const c = document.createElement("canvas"); c.width = c.height = size; draw(c.getContext("2d"), size); return c; }
+
+function glass(tint, blur = 0) {
+  const S = 160, R = 52;
+  const sharp = sprite(S, (g, s) => {
+    const c = s / 2;
+    // body
+    let gr = g.createRadialGradient(c - R * .28, c - R * .32, R * .05, c, c, R);
+    gr.addColorStop(0, "rgba(255,255,255,0.42)");
+    gr.addColorStop(0.45, rgba(tint, 0.10));
+    gr.addColorStop(0.82, rgba(tint, 0.16));
+    gr.addColorStop(1, "rgba(255,255,255,0.62)");
+    g.fillStyle = gr; g.beginPath(); g.arc(c, c, R, 0, TAU); g.fill();
+    // iridescent rim
+    const cg = g.createConicGradient(0.6, c, c);
+    [[0, "#ffb3d9"], [.2, "#9ff3ff"], [.4, "#fff2a8"], [.6, "#c8b6ff"], [.8, "#ffc6a8"], [1, "#ffb3d9"]].forEach(([o, col]) => cg.addColorStop(o, col));
+    g.globalAlpha = .55; g.strokeStyle = cg; g.lineWidth = R * .11; g.beginPath(); g.arc(c, c, R * .93, 0, TAU); g.stroke();
+    g.globalAlpha = 1;
+    // specular highlight
+    g.save(); g.filter = "blur(2px)"; g.fillStyle = "rgba(255,255,255,0.95)";
+    g.beginPath(); g.ellipse(c - R * .32, c - R * .38, R * .26, R * .16, -0.6, 0, TAU); g.fill(); g.restore();
+    // warm caustic crescent
+    g.save(); g.filter = "blur(3px)"; g.strokeStyle = "rgba(255,214,170,0.7)"; g.lineWidth = R * .12;
+    g.beginPath(); g.arc(c, c, R * .7, 0.25, 1.35); g.stroke(); g.restore();
+  });
+  if (!blur) return sharp;
+  return sprite(S, g => { g.filter = `blur(${blur}px)`; g.drawImage(sharp, 0, 0); });
+}
+
+function halo(col, inner = 0.9) {
+  return sprite(256, (g, s) => {
+    const c = s / 2, gr = g.createRadialGradient(c, c, 0, c, c, c);
+    gr.addColorStop(0, rgba(col, inner)); gr.addColorStop(0.18, rgba(col, inner * .45));
+    gr.addColorStop(0.5, rgba(col, inner * .1)); gr.addColorStop(1, rgba(col, 0));
+    g.fillStyle = gr; g.fillRect(0, 0, s, s);
+  });
+}
+
+const SPR = {
+  silver: glass(SILVER), silverSoft: glass(SILVER, 5), silverBokeh: glass(SILVER, 14),
+  coral: glass(CORAL), coralSoft: glass(CORAL, 6),
+  lilac: glass([196, 170, 255]),
+  aquaHalo: halo(AQUA, .95), coralHalo: halo(CORAL, .55), goldHalo: halo([255, 214, 120], .9),
+  aquaBead: glass(AQUA), frontBokeh: glass([255, 200, 180], 9),
+};
+
+/* ---------- scene graph ---------- */
+let nodes = [], edges = [], dust = [], dustEdges = [], buttons = [], bgCanvas = null;
+let view = { W: 0, H: 0, dpr: 1, s: 1, ox: 0, oy: 0, portrait: false };
+
+function buttonLayout(portrait) {
+  if (!portrait) return [[470, 600], [820, 430], [1140, 650], [1450, 440]];
+  // portrait: stack them in the visible central strip
+  const visW = view.W / view.s, x0 = (VW - visW) / 2;
+  return [[x0 + visW * .2, 270], [x0 + visW * .3, 470], [x0 + visW * .2, 670], [x0 + visW * .3, 870]];
+}
+
+function build() {
+  const r = rng(20261213);
+  nodes = []; edges = []; dust = []; dustEdges = [];
+  const add = (x, y, z, kind = "glass", extra = {}) => {
+    const n = { bx: x, by: y, z, kind, x, y,
+      ax: lerp(5, 16, r()) * (0.5 + z), ay: lerp(5, 14, r()) * (0.5 + z),
+      kx: 1 + (r() * 2 | 0), ky: 1 + (r() * 2 | 0), px: r() * TAU, py: r() * TAU,
+      tint: r() < .16 ? "coral" : r() < .12 ? "lilac" : "silver", ...extra };
+    nodes.push(n); return n;
+  };
+
+  // buttons (aqua hubs)
+  buttons = buttonLayout(view.portrait).map(([x, y], i) =>
+    add(x, y, 1, "button", { tool: TOOLS[i], i, h: 0, tb: 0, focus: false, ax: 6, ay: 6 }));
+
+  // main glass network: two clusters + scatter, like the reference
+  const clusters = [[560, 580, 440, 280], [1300, 500, 460, 300], [960, 540, 950, 480]];
+  for (let i = 0; i < 185; i++) {
+    const c = i < 70 ? clusters[0] : i < 140 ? clusters[1] : clusters[2];
+    let x = c[0] + gauss(r) * c[2] * .55, y = c[1] + gauss(r) * c[3] * .55;
+    x = clamp(x, -80, VW + 80); y = clamp(y, -60, VH + 60);
+    if (buttons.some(b => Math.hypot(b.bx - x, b.by - y) < 70)) { i--; continue; }
+    add(x, y, Math.pow(r(), 0.8));
+  }
+  // out-of-focus foreground orbs (depth, like the reference)
+  [[180, 900], [1760, 160], [1640, 980], [90, 260]].forEach(([x, y]) => add(x + gauss(r) * 30, y + gauss(r) * 30, 1 + r(), "front"));
+  // gold sparks
+  for (let i = 0; i < 26; i++) add(r() * VW, r() * VH, .4 + r() * .6, "spark", { tw: r() * TAU, tk: 1 + (r() * 3 | 0) });
+
+  // connect: k nearest (depth-aware)
+  const graph = nodes.filter(n => n.kind !== "spark" && n.kind !== "front");
+  const key = new Set();
+  graph.forEach(a => {
+    const k = a.kind === "button" ? 7 : 4;
+    graph.filter(b => b !== a)
+      .map(b => ({ b, d: Math.hypot(a.bx - b.bx, a.by - b.by) + Math.abs(a.z - b.z) * 260 }))
+      .sort((p, q) => p.d - q.d).slice(0, k)
+      .forEach(({ b, d }) => {
+        if (d > 420) return;
+        const id = nodes.indexOf(a) < nodes.indexOf(b) ? nodes.indexOf(a) + "-" + nodes.indexOf(b) : nodes.indexOf(b) + "-" + nodes.indexOf(a);
+        if (key.has(id)) return; key.add(id);
+        const roll = r();
+        edges.push({ a, b, col: roll < .14 ? CORAL : roll < .22 ? [196, 170, 255] : roll < .3 ? [160, 235, 255] : SILVER });
+      });
+  });
+
+  // graph rings from each button (for travelling sparks on each beat)
+  buttons.forEach(btn => {
+    btn.ring = new Map([[btn, 0]]);
+    let frontier = [btn];
+    for (let depth = 1; depth <= 2; depth++) {
+      const next = [];
+      edges.forEach(e => {
+        for (const [p, q] of [[e.a, e.b], [e.b, e.a]])
+          if (frontier.includes(p) && !btn.ring.has(q)) { btn.ring.set(q, depth); next.push(q); }
+      });
+      frontier = next;
+    }
+  });
+
+  // background dust mesh (fine, out-of-focus web)
+  for (let i = 0; i < 230; i++) dust.push({ bx: r() * VW, by: r() * VH, a: r() * TAU, k: 1 + (r() * 2 | 0), amp: 4 + r() * 8, s: .6 + r() * 1.4, warm: r() < .35 });
+  dust.forEach(a => dust.filter(b => b !== a).map(b => ({ b, d: Math.hypot(a.bx - b.bx, a.by - b.by) }))
+    .sort((p, q) => p.d - q.d).slice(0, 2).forEach(({ b, d }) => { if (d < 170) dustEdges.push([a, b]); }));
+
+  buildBackground();
+  buildLinks();
+}
+
+function buildBackground() {
+  const { W, H } = view, dpr = view.dpr;
+  bgCanvas = document.createElement("canvas"); bgCanvas.width = W * dpr; bgCanvas.height = H * dpr;
+  const g = bgCanvas.getContext("2d"); g.scale(dpr, dpr);
+  // base: near-black with a cool-left → plum → warm-right sweep (reference 1), kept dark (reference 2)
+  let lg = g.createLinearGradient(0, 0, W, H);
+  lg.addColorStop(0, "#070b18"); lg.addColorStop(.5, "#0b0712"); lg.addColorStop(1, "#120806");
+  g.fillStyle = lg; g.fillRect(0, 0, W, H);
+  const glow = (x, y, rad, col, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, rgba(col, a)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(0, 0, W, H); };
+  const P = (vx, vy) => [vx * view.s + view.ox, vy * view.s + view.oy];
+  glow(...P(820, 560), 760 * view.s, [255, 112, 76], .16);     // coral nebula (warm mesh in reference 2)
+  glow(...P(1500, 380), 620 * view.s, [70, 200, 210], .09);    // teal haze
+  glow(...P(300, 200), 520 * view.s, [70, 70, 160], .10);      // cool blue corner
+  glow(...P(1700, 900), 520 * view.s, [150, 70, 120], .08);    // plum
+  // vignette
+  const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.max(W, H) * .75);
+  vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.62)");
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+}
+
+function buildLinks() {
+  if (CAPTURE) return;
+  nav.innerHTML = "";
+  buttons.forEach(b => {
+    const a = document.createElement("a");
+    a.className = "node-link"; a.href = b.tool.href; a.setAttribute("aria-label", `${b.tool.name} — ${b.tool.sub}`);
+    a.addEventListener("focus", () => b.focus = true); a.addEventListener("blur", () => b.focus = false);
+    nav.appendChild(a); b.el = a;
+  });
+}
+
+/* ---------- layout / resize ---------- */
+function resize() {
+  const W = CAPTURE ? VW : canvas.clientWidth, H = CAPTURE ? VH : canvas.clientHeight;
+  const dpr = CAPTURE ? 1 : Math.min(devicePixelRatio || 1, 2);
+  const portrait = W / H < 0.9;
+  const s = portrait ? H / VH * 1.0 : Math.max(W / VW, H / VH);
+  view = { W, H, dpr, s, ox: (W - VW * s) / 2, oy: (H - VH * s) / 2, portrait };
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  if (CAPTURE) { canvas.style.width = W + "px"; canvas.style.height = H + "px"; }
+  build();
+}
+
+/* ---------- hover state ---------- */
+const pointer = { x: -1e4, y: -1e4 };
+if (!CAPTURE) {
+  addEventListener("pointermove", e => { pointer.x = e.clientX; pointer.y = e.clientY; });
+  addEventListener("pointerleave", () => { pointer.x = pointer.y = -1e4; });
+  addEventListener("resize", resize);
+}
+
+// scripted hover for the video/GIF: each tool gets a 4 s turn
+function scripted(t) {
+  return buttons.map((b, i) => {
+    const s = i * 4 + 0.45, e = i * 4 + 3.55;
+    return { h: smooth((t - s) / 0.4) * (1 - smooth((t - e) / 0.4)), tb: t - s };
+  });
+}
+
+/* ---------- render ---------- */
+const V = (x, y) => [x * view.s + view.ox, y * view.s + view.oy];
+
+function frame(t, dt) {
+  const { W, H, dpr, s } = view;
+  const ph = TAU * (t % LOOP) / LOOP;
+
+  // hover strengths + beat clocks
+  if (CAPTURE) scripted(t).forEach((st, i) => { buttons[i].h = st.h; buttons[i].tb = st.tb; });
+  else buttons.forEach(b => {
+    const [sx, sy] = V(b.x, b.y);
+    const hit = Math.max(30, 26 * s * 1.9);
+    const want = (Math.hypot(pointer.x - sx, pointer.y - sy) < hit || b.focus) ? 1 : 0;
+    if (want && b.h < 0.02) b.tb = 0;
+    b.h += (want - b.h) * Math.min(1, dt * (want ? 7 : 3.5));
+    b.tb += dt;
+  });
+  if (!CAPTURE) canvas.style.cursor = buttons.some(b => b.h > .5 && !b.focus) ? "pointer" : "default";
+
+  // node positions: periodic drift + heartbeat push away from hovered hubs
+  for (const n of nodes) {
+    let x = n.bx + Math.sin(ph * n.kx + n.px) * n.ax, y = n.by + Math.cos(ph * n.ky + n.py) * n.ay;
+    n.pulse = 0;
+    for (const b of buttons) {
+      if (b.h < .001) continue;
+      const dx = x - b.bx, dy = y - b.by, d = Math.hypot(dx, dy);
+      const local = beat(b.tb - d / 1150) * b.h;
+      n.pulse += local * Math.exp(-d / 650);
+      if (n === b || d < 1) continue;
+      const push = 28 * local * Math.exp(-d / 560) * (d / (d + 90));
+      x += dx / d * push; y += dy / d * push;
+    }
+    n.x = x; n.y = y;
+  }
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.drawImage(bgCanvas, 0, 0, W, H);
+
+  // global heart glow behind the hovered hub
+  ctx.globalCompositeOperation = "lighter";
+  for (const b of buttons) if (b.h > .01) {
+    const [x, y] = V(b.x, b.y), k = beat(b.tb);
+    const R = (420 + 140 * k) * s;
+    ctx.globalAlpha = b.h * (.22 + .3 * k); ctx.drawImage(SPR.coralHalo, x - R, y - R, R * 2, R * 2);
+    ctx.globalAlpha = b.h * (.12 + .2 * k); ctx.drawImage(SPR.aquaHalo, x - R * .55, y - R * .55, R * 1.1, R * 1.1);
+  }
+  ctx.globalAlpha = 1;
+
+  // background dust web
+  ctx.globalCompositeOperation = "source-over";
+  ctx.lineWidth = .6;
+  ctx.strokeStyle = "rgba(190,170,220,0.055)";
+  ctx.beginPath();
+  const dpos = d => V(d.bx + Math.sin(ph * d.k + d.a) * d.amp, d.by + Math.cos(ph * d.k + d.a) * d.amp);
+  dust.forEach(d => d.p = dpos(d));
+  for (const [a, b] of dustEdges) { ctx.moveTo(a.p[0], a.p[1]); ctx.lineTo(b.p[0], b.p[1]); }
+  ctx.stroke();
+  for (const d of dust) { ctx.fillStyle = d.warm ? "rgba(255,150,120,0.22)" : "rgba(190,215,255,0.18)";
+    ctx.beginPath(); ctx.arc(d.p[0], d.p[1], d.s * s, 0, TAU); ctx.fill(); }
+
+  // main edges
+  ctx.lineCap = "round";
+  for (const e of edges) {
+    const { a, b } = e, z = (a.z + b.z) / 2, p = Math.min(1, (a.pulse + b.pulse) / 2);
+    const [x1, y1] = V(a.x, a.y), [x2, y2] = V(b.x, b.y);
+    const hubEdge = a.kind === "button" || b.kind === "button";
+    let col = mix(e.col, CORAL, p * .7);
+    if (hubEdge) col = mix(col, AQUA, .55);
+    ctx.strokeStyle = rgba(col, Math.min(.95, .08 + .34 * z * z + p * .55 + (hubEdge ? .12 : 0)));
+    ctx.lineWidth = (.5 + 1.0 * z + p * 1.2) * Math.max(.7, s);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  }
+
+  // travelling sparks: each beat sends light out along the hub's first two rings
+  ctx.globalCompositeOperation = "lighter";
+  for (const btn of buttons) {
+    if (btn.h < .02) continue;
+    const cycle = btn.tb % BEAT, beatNo = Math.floor(btn.tb / BEAT);
+    if (btn.tb < 0) continue;
+    for (const e of edges) {
+      const ra = btn.ring.get(e.a), rb = btn.ring.get(e.b);
+      if (ra === undefined || rb === undefined || ra === rb) continue;
+      const [from, to, depth] = ra < rb ? [e.a, e.b, ra] : [e.b, e.a, rb];
+      const prog = (cycle - 0.1 - depth * 0.24) / 0.3;
+      if (prog < 0 || prog > 1) continue;
+      const x = lerp(from.x, to.x, prog), y = lerp(from.y, to.y, prog);
+      const [sx, sy] = V(x, y), R = (depth ? 16 : 22) * s;
+      ctx.globalAlpha = btn.h * Math.sin(prog * Math.PI) * (depth ? .55 : .9);
+      ctx.drawImage(depth ? SPR.coralHalo : SPR.aquaHalo, sx - R, sy - R, R * 2, R * 2);
+    }
+    void beatNo;
+  }
+  ctx.globalAlpha = 1;
+
+  // nodes back-to-front
+  ctx.globalCompositeOperation = "source-over";
+  const order = nodes.filter(n => n.kind !== "button").sort((p, q) => p.z - q.z);
+  for (const n of order) {
+    const [x, y] = V(n.x, n.y);
+    if (n.kind === "spark") {
+      const tw = .5 + .5 * Math.sin(ph * n.tk + n.tw);
+      const R = (5 + 9 * tw) * n.z * s;
+      ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .35 + .6 * tw;
+      ctx.drawImage(SPR.goldHalo, x - R, y - R, R * 2, R * 2);
+      ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+      continue;
+    }
+    const rad = (n.kind === "front" ? lerp(26, 46, n.z - 1) : lerp(2.6, 14, Math.pow(n.z, 1.4))) * s * (1 + n.pulse * .25);
+    let img;
+    if (n.kind === "front") { ctx.globalAlpha = .22; const k2 = 1.55; ctx.drawImage(SPR.frontBokeh, x - rad * k2, y - rad * k2, rad * k2 * 2, rad * k2 * 2); ctx.globalAlpha = 1; continue; }
+    if (n.z < .3) img = SPR.silverBokeh; else if (n.z < .55) img = n.tint === "coral" ? SPR.coralSoft : SPR.silverSoft;
+    else img = n.tint === "coral" ? SPR.coral : n.tint === "lilac" ? SPR.lilac : SPR.silver;
+    const k = n.z < .3 ? 2.6 : 1.55;                       // sprite has padding; bokeh drawn bigger
+    ctx.globalAlpha = n.z < .3 ? .35 : .95;
+    ctx.drawImage(img, x - rad * k, y - rad * k, rad * k * 2, rad * k * 2);
+    if (n.tint === "coral" && n.z > .4) {
+      ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .28 + n.pulse * .4;
+      const R = rad * 5; ctx.drawImage(SPR.coralHalo, x - R, y - R, R * 2, R * 2);
+      ctx.globalCompositeOperation = "source-over";
+    }
+    if (n.pulse > .05) {
+      ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = Math.min(.8, n.pulse * .7);
+      const R = rad * 4; ctx.drawImage(SPR.coralHalo, x - R, y - R, R * 2, R * 2);
+      ctx.globalCompositeOperation = "source-over";
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  // aqua hub buttons
+  for (const b of buttons) drawHub(b, t, ph);
+  for (const b of buttons) drawLabel(b);
+  drawChrome(t);
+
+  // keep hit targets on the hubs
+  if (!CAPTURE) buttons.forEach(b => { const [x, y] = V(b.x, b.y); b.el.style.left = x + "px"; b.el.style.top = y + "px"; });
+}
+
+function drawHub(b, t, ph) {
+  const s = view.s, [x, y] = V(b.x, b.y);
+  const k = beat(b.tb) * b.h;
+  const idle = .5 + .5 * Math.sin(ph * 3 + b.i * 2.1);       // gentle "I'm clickable" breathing
+  const R = 24 * s * (1 + .2 * k + .03 * idle);
+
+  ctx.globalCompositeOperation = "lighter";
+  // halo
+  let H = R * (4.2 + 2.2 * k + b.h * 1.2);
+  ctx.globalAlpha = .45 + .15 * idle + .45 * b.h; ctx.drawImage(SPR.aquaHalo, x - H, y - H, H * 2, H * 2);
+  // ripple rings on each beat
+  if (b.h > .02 && b.tb > 0) {
+    const c = b.tb % BEAT;
+    for (const [off, amp] of [[.1, 1], [.34, .6]]) {
+      const p = (c - off) / .75; if (p < 0 || p > 1) continue;
+      ctx.globalAlpha = b.h * amp * (1 - p) * .7;
+      ctx.strokeStyle = rgba(AQUA, 1); ctx.lineWidth = (2.2 - 1.6 * p) * Math.max(1, s);
+      ctx.beginPath(); ctx.arc(x, y, R * (1.2 + 3.4 * p), 0, TAU); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+
+  // core
+  const gr = ctx.createRadialGradient(x - R * .25, y - R * .3, 0, x, y, R);
+  gr.addColorStop(0, "rgba(235,255,253,1)"); gr.addColorStop(.35, rgba(AQUA, .95));
+  gr.addColorStop(.8, "rgba(20,150,160,0.85)"); gr.addColorStop(1, "rgba(160,255,250,0.9)");
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+
+  // rotating dotted mesh shell (reference 2's textured spheres)
+  const rot = ph + b.i, N = 140;
+  ctx.fillStyle = "rgba(225,255,252,0.9)";
+  for (let i = 0; i < N; i++) {
+    const yy = 1 - (i + .5) / N * 2, rr = Math.sqrt(1 - yy * yy), th = i * 2.39996 + rot;
+    const xx = Math.cos(th) * rr, zz = Math.sin(th) * rr;
+    if (zz < -0.1) continue;
+    ctx.globalAlpha = .25 + .6 * zz;
+    ctx.beginPath(); ctx.arc(x + xx * R * 1.16, y + yy * R * 1.16, (.7 + .6 * zz) * Math.max(.8, s), 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // glass bead overlay
+  const g = R * 1.55; ctx.drawImage(SPR.aquaBead, x - g, y - g, g * 2, g * 2);
+}
+
+function drawLabel(b) {
+  const vis = touchOnly && !CAPTURE ? Math.max(.75, b.h) : b.h;
+  if (vis < .01) return;
+  const s = view.portrait ? Math.min(view.s, view.W / 640) : Math.max(.62, view.s), [x, y] = V(b.x, b.y);
+  const R = 24 * view.s * 1.25;
+  const right = view.portrait || x < view.W * .7;
+  const dir = right ? 1 : -1, slide = (1 - vis) * 14 * dir;
+  const lx = x + dir * (R + 26 * s) + slide, ly = y - 6 * s;
+  ctx.save();
+  ctx.globalAlpha = vis;
+  // leader line
+  ctx.strokeStyle = rgba(AQUA, .7); ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(x + dir * R * 1.05, y); ctx.lineTo(lx - dir * 8 * s, ly + 10 * s); ctx.stroke();
+  // soft dark backdrop for legibility
+  ctx.font = `600 ${34 * s}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.letterSpacing = `${(.24 * 34 * s).toFixed(1)}px`;
+  const tw = ctx.measureText(b.tool.name).width, cx = lx + dir * tw / 2, cy = ly + 2 * s;
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(1, .32);
+  const bd = ctx.createRadialGradient(0, 0, 0, 0, 0, tw * .75);
+  bd.addColorStop(0, "rgba(4,5,10,0.78)"); bd.addColorStop(.6, "rgba(4,5,10,0.45)"); bd.addColorStop(1, "rgba(4,5,10,0)");
+  ctx.fillStyle = bd; ctx.beginPath(); ctx.arc(0, 0, tw * .75, 0, TAU); ctx.fill(); ctx.restore();
+  ctx.textAlign = right ? "left" : "right";
+  ctx.textBaseline = "alphabetic";
+  ctx.letterSpacing = `${(.24 * 34 * s).toFixed(1)}px`;
+  ctx.font = `600 ${34 * s}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.shadowColor = "rgba(95,246,236,0.65)"; ctx.shadowBlur = 18 * s;
+  ctx.fillStyle = "#effffd";
+  ctx.fillText(b.tool.name, lx, ly);
+  ctx.shadowBlur = 0;
+  ctx.letterSpacing = `${(.14 * 14 * s).toFixed(1)}px`;
+  ctx.font = `400 ${15 * s}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.fillStyle = "rgba(200,236,238,0.72)";
+  ctx.fillText(b.tool.sub.toUpperCase(), lx + dir * 2, ly + 26 * s);
+  // underline that grows in
+  ctx.strokeStyle = rgba(CORAL, .85); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(lx, ly + 10 * s); ctx.lineTo(lx + dir * 64 * s * vis, ly + 10 * s); ctx.stroke();
+  ctx.restore();
+}
+
+function drawChrome(t) {
+  const { W, H } = view, s = Math.max(.7, Math.min(1.2, view.s));
+  ctx.save();
+  ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
+  // wordmark
+  ctx.letterSpacing = `${2 * s}px`;
+  ctx.font = `600 ${30 * s}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.fillStyle = "#f2fbfb"; ctx.fillText("ailona", 56 * s, 70 * s);
+  const w = ctx.measureText("ailona").width;
+  ctx.font = `400 ${30 * s}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.fillStyle = rgba(AQUA, .9); ctx.fillText(".io", 56 * s + w + 2 * s, 70 * s);
+  // hint
+  const anyHover = buttons.some(b => b.h > .3);
+  ctx.textAlign = "center";
+  ctx.letterSpacing = `${5 * s}px`;
+  ctx.font = `500 ${13 * s}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.globalAlpha = anyHover ? .35 : .6;
+  ctx.fillStyle = "#cfe9ea";
+  ctx.fillText(CAPTURE ? "SELECT A TOOL" : touchOnly ? "TAP A NODE TO ENTER" : "HOVER A NODE · CLICK TO ENTER", W / 2, H - 44 * s);
+  ctx.restore();
+}
+
+/* ---------- run ---------- */
+resize();
+if (CAPTURE) {
+  window.__frame = (t) => { frame(t, 1 / 24); return canvas.toDataURL(new URLSearchParams(location.search).has("png") ? "image/png" : "image/jpeg", 0.93); };
+  document.fonts.ready.then(() => { window.__ready = true; });
+} else {
+  let last = performance.now(), t0 = last;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  (function loop(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    frame(reduce ? 0 : (now - t0) / 1000, dt);
+    requestAnimationFrame(loop);
+  })(performance.now());
+}
+</script>
+</body>
+</html>

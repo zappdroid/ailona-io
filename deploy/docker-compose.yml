@@ -1,0 +1,70 @@
+# ailona.io on the Hostinger VPS (Docker + Traefik template).
+# `sync` pulls the public repo every 60 s; `web` serves it. Push to main = deployed within a minute.
+services:
+  sync:
+    image: alpine/git:latest
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        git config --global --add safe.directory /code
+        cd /code
+        [ -d .git ] || git init -q .
+        git remote add origin https://github.com/zappdroid/ailona-io.git 2>/dev/null || git remote set-url origin https://github.com/zappdroid/ailona-io.git
+        while true; do
+          if git fetch -q --depth 1 origin "$$BRANCH" 2>/tmp/err; then
+            [ "$$(git rev-parse -q --verify HEAD)" = "$$(git rev-parse FETCH_HEAD)" ] || { git reset -q --hard FETCH_HEAD && echo "$$(date) deployed $$(git rev-parse --short HEAD)"; }
+          else echo "$$(date) fetch failed: $$(head -c 300 /tmp/err)"; fi
+          sleep 60
+        done
+    environment:
+      BRANCH: main
+    volumes:
+      - code:/code
+
+  web:
+    image: nginx:alpine
+    restart: unless-stopped
+    depends_on: [sync]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until [ -f /code/deploy/nginx.conf ]; do sleep 3; done
+        cp /code/deploy/nginx.conf /etc/nginx/conf.d/default.conf
+        ( while sleep 60; do
+            cmp -s /code/deploy/nginx.conf /etc/nginx/conf.d/default.conf || { cp /code/deploy/nginx.conf /etc/nginx/conf.d/default.conf && nginx -t && nginx -s reload; }
+          done ) &
+        exec nginx -g 'daemon off;'
+    volumes:
+      - code:/code:ro
+    labels:
+      - traefik.enable=true
+      - traefik.http.services.ailona.loadbalancer.server.port=80
+      # one router per host, so one missing DNS record can't block the others' certificates
+      - traefik.http.routers.ailona-home.rule=Host(`ailona.io`)
+      - traefik.http.routers.ailona-home.entrypoints=websecure
+      - traefik.http.routers.ailona-home.tls.certresolver=letsencrypt
+      - traefik.http.routers.ailona-home.service=ailona
+      - traefik.http.routers.ailona-www.rule=Host(`www.ailona.io`)
+      - traefik.http.routers.ailona-www.entrypoints=websecure
+      - traefik.http.routers.ailona-www.tls.certresolver=letsencrypt
+      - traefik.http.routers.ailona-www.service=ailona
+      - traefik.http.routers.ailona-lumapixel.rule=Host(`lumapixel.ailona.io`)
+      - traefik.http.routers.ailona-lumapixel.entrypoints=websecure
+      - traefik.http.routers.ailona-lumapixel.tls.certresolver=letsencrypt
+      - traefik.http.routers.ailona-lumapixel.service=ailona
+      - traefik.http.routers.ailona-lumamotion.rule=Host(`lumamotion.ailona.io`)
+      - traefik.http.routers.ailona-lumamotion.entrypoints=websecure
+      - traefik.http.routers.ailona-lumamotion.tls.certresolver=letsencrypt
+      - traefik.http.routers.ailona-lumamotion.service=ailona
+      - traefik.http.routers.ailona-lumapdf.rule=Host(`lumapdf.ailona.io`)
+      - traefik.http.routers.ailona-lumapdf.entrypoints=websecure
+      - traefik.http.routers.ailona-lumapdf.tls.certresolver=letsencrypt
+      - traefik.http.routers.ailona-lumapdf.service=ailona
+      - traefik.http.routers.ailona-lumamonitor.rule=Host(`lumamonitor.ailona.io`)
+      - traefik.http.routers.ailona-lumamonitor.entrypoints=websecure
+      - traefik.http.routers.ailona-lumamonitor.tls.certresolver=letsencrypt
+      - traefik.http.routers.ailona-lumamonitor.service=ailona
+
+volumes:
+  code:
