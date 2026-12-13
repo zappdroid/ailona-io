@@ -82,5 +82,25 @@ services:
     volumes:
       - code:/code:ro
 
+  # LumaMonitor: receives Claude Code + Codex OpenTelemetry usage events, stores them in SQLite on the
+  # monitor-data volume. Key: set LUMAMONITOR_KEY, or read the generated one from this container's log.
+  monitorapi:
+    image: python:3.12-slim
+    restart: unless-stopped
+    depends_on: [sync]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until [ -f /code/services/monitor-api/app.py ]; do sleep 3; done
+        pip install --no-cache-dir -q -r /code/services/monitor-api/requirements.txt
+        exec gunicorn --reload -w 2 --timeout 60 -b 0.0.0.0:8000 --chdir /code/services/monitor-api app:app
+    environment:
+      LUMAMONITOR_DATA: /data
+      LUMAMONITOR_KEY: ${LUMAMONITOR_KEY:-}
+    volumes:
+      - code:/code:ro
+      - monitor-data:/data
+
 volumes:
   code:
+  monitor-data:

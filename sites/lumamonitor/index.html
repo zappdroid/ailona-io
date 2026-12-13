@@ -4,55 +4,540 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LumaMonitor — Token monitoring · ailona.io</title>
-<meta name="description" content="LumaMonitor by ailona.io — token monitoring. See what every task really costs in tokens, by plan.">
+<meta name="description" content="LumaMonitor by ailona.io — see what every Claude Code and Codex task really costs in tokens, and whether your plan is worth it.">
 <link rel="canonical" href="https://lumamonitor.ailona.io/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ailona.io">
 <meta property="og:title" content="LumaMonitor — Token monitoring · ailona.io">
-<meta property="og:description" content="LumaMonitor by ailona.io — token monitoring. See what every task really costs in tokens, by plan.">
+<meta property="og:description" content="See what every Claude Code and Codex task really costs in tokens, and whether your plan is worth it.">
 <meta property="og:url" content="https://lumamonitor.ailona.io/">
 <meta name="twitter:card" content="summary">
+<meta name="robots" content="noindex">
 <link rel="stylesheet" href="/_shared/nav.css?v=202612140139">
 <script src="/_shared/nav.js?v=202612140139" defer></script>
 <style>
   @font-face { font-family: "Space Grotesk"; font-weight: 400; font-display: swap; src: url("/_shared/fonts/space-grotesk-latin-400-normal.woff2") format("woff2"); }
   @font-face { font-family: "Space Grotesk"; font-weight: 600; font-display: swap; src: url("/_shared/fonts/space-grotesk-latin-600-normal.woff2") format("woff2"); }
-  :root { --aqua: #5ff6ec; --coral: #ff8a68; }
+  :root {
+    --aqua: #5ff6ec; --coral: #ff8a68; --violet: #b49cff; --amber: #ffd27a;
+    --ink: #e8f6f7; --dim: rgba(200,236,238,.62); --line: rgba(160,220,225,.14);
+    --card: rgba(14,20,34,.72); --card2: rgba(20,28,46,.82);
+  }
   * { box-sizing: border-box; }
-  html, body { margin: 0; min-height: 100%; }
-  body { min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 32px;
-         font-family: "Space Grotesk", system-ui, sans-serif; color: #e8f6f7;
-         background: radial-gradient(60% 50% at 40% 55%, rgba(255,112,76,.16), transparent 70%),
-                     radial-gradient(45% 40% at 75% 30%, rgba(70,200,210,.10), transparent 70%),
+  html, body { margin: 0; }
+  html { background: #090913; }
+  body { min-height: 100vh; font-family: "Space Grotesk", system-ui, sans-serif; color: var(--ink); font-size: 14px; position: relative; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+         background: radial-gradient(60% 50% at 30% 0%, rgba(255,112,76,.12), transparent 70%),
+                     radial-gradient(45% 40% at 85% 10%, rgba(70,200,210,.10), transparent 70%),
                      linear-gradient(135deg, #070b18, #0b0712 50%, #120806); }
-  .brand { position: fixed; top: 28px; left: 32px; font-weight: 600; font-size: 22px; letter-spacing: 1.5px; color: #f2fbfb; text-decoration: none; }
-  .brand span { color: var(--aqua); font-weight: 400; }
-  main { text-align: center; max-width: 560px; }
-  .orb { width: 64px; height: 64px; margin: 0 auto 36px; border-radius: 50%;
-          background: radial-gradient(circle at 35% 30%, #ebfffd, var(--aqua) 40%, #14969f 85%);
-          box-shadow: 0 0 40px rgba(95,246,236,.55), 0 0 120px rgba(95,246,236,.25); animation: beat 1.1s ease-in-out infinite; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: var(--aqua); }
+  .top { display: flex; align-items: center; gap: 18px; padding: 18px 28px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .top h1 { margin: 0; font-size: 18px; letter-spacing: .22em; font-weight: 600; text-shadow: 0 0 18px rgba(95,246,236,.35); }
+  .top h1 b { color: var(--aqua); font-weight: 600; }
+  .spacer { flex: 1; }
+  .btn { background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; cursor: pointer; color: var(--ink); }
+  .btn:hover { border-color: rgba(95,246,236,.5); }
+  .btn.primary { background: var(--aqua); color: #04161a; border-color: var(--aqua); font-weight: 600; }
+  .btn.small { padding: 3px 10px; font-size: 12px; }
+  input, select, textarea { background: rgba(5,10,20,.7); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: rgba(95,246,236,.6); }
+  main { padding: 24px 28px 60px; max-width: 1320px; margin: 0 auto; display: grid; gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; backdrop-filter: blur(6px); }
+  .card h2 { margin: 0 0 14px; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px; }
+  .kpi .v { font-size: 30px; font-weight: 600; letter-spacing: .02em; }
+  .kpi .l { color: var(--dim); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 6px; }
+  .kpi .s { color: var(--dim); font-size: 12px; margin-top: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .plan { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .plan .vendor { font-weight: 600; margin-bottom: 8px; }
+  .plan .row { display: flex; justify-content: space-between; color: var(--dim); margin: 3px 0; }
+  .plan .row b { color: var(--ink); font-weight: 600; }
+  .plan .verdict { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 600; }
+  .good { color: var(--aqua); } .bad { color: var(--coral); } .muted { color: var(--dim); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--dim); margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  #chart svg { width: 100%; height: 220px; display: block; }
+  .bars .b { display: grid; grid-template-columns: 150px 1fr 90px; gap: 10px; align-items: center; margin: 7px 0; }
+  .bars .track { height: 8px; border-radius: 4px; background: rgba(255,255,255,.06); overflow: hidden; }
+  .bars .fill { height: 100%; border-radius: 4px; }
+  .bars .n { text-align: right; font-variant-numeric: tabular-nums; }
+  .bars .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-weight: 600; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); padding: 8px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 9px 8px; border-bottom: 1px solid rgba(160,220,225,.07); vertical-align: middle; }
+  td.num, th.num { text-align: right; }
+  tr.task:hover td { background: rgba(95,246,236,.03); }
+  .edit { background: transparent; border: 1px solid transparent; padding: 3px 6px; border-radius: 6px; width: 100%; min-width: 120px; }
+  .edit:hover { border-color: var(--line); }
+  .edit::placeholder { color: rgba(200,236,238,.35); }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; letter-spacing: .06em; border: 1px solid; white-space: nowrap; }
+  .src-claude_code { color: var(--coral); border-color: rgba(255,138,104,.45); }
+  .src-claude_desktop { color: var(--amber); border-color: rgba(255,210,122,.45); }
+  .src-codex { color: var(--aqua); border-color: rgba(95,246,236,.45); }
+  .src-other { color: var(--violet); border-color: rgba(180,156,255,.45); }
+  .est { color: var(--amber); font-size: 11px; margin-left: 4px; cursor: help; }
+  .detail td { background: rgba(0,0,0,.25); font-size: 12px; }
+  .detail table td, .detail table th { padding: 4px 6px; }
+  .menu-cell { white-space: nowrap; text-align: right; }
+  .empty { text-align: center; color: var(--dim); padding: 30px 10px; line-height: 1.7; }
+  .overlay { position: fixed; inset: 0; background: rgba(3,6,12,.78); display: none; align-items: flex-start; justify-content: center; padding: 6vh 16px; z-index: 50; overflow: auto; }
+  .overlay.open { display: flex; }
+  .panel { width: min(760px, 100%); background: #0c1222; border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; }
+  .panel h3 { margin: 0 0 6px; font-size: 18px; }
+  .panel h4 { margin: 20px 0 8px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  .panel p { color: rgba(225,240,242,.82); line-height: 1.6; margin: 6px 0; }
+  pre { background: #050912; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow: auto; font-size: 12px; line-height: 1.5; position: relative; }
+  pre .copy { position: absolute; top: 8px; right: 8px; }
+  .formrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 8px 0; }
+  .formrow label { display: grid; gap: 4px; font-size: 12px; color: var(--dim); }
+  .warn { background: rgba(255,210,122,.08); border: 1px solid rgba(255,210,122,.3); color: var(--amber); padding: 10px 14px; border-radius: 10px; font-size: 13px; }
+  .note { font-size: 12px; color: var(--dim); line-height: 1.6; }
+  #login .panel { width: min(420px, 100%); text-align: center; margin-top: 8vh; }
+  .orb { width: 46px; height: 46px; margin: 4px auto 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ebfffd, var(--aqua) 40%, #14969f 85%); box-shadow: 0 0 34px rgba(95,246,236,.5); animation: beat 1.1s ease-in-out infinite; }
   @keyframes beat { 0%,100% { transform: scale(1); } 12% { transform: scale(1.12); } 26% { transform: scale(1); } 38% { transform: scale(1.07); } }
   @media (prefers-reduced-motion: reduce) { .orb { animation: none; } }
-  h1 { margin: 0; font-size: clamp(36px, 7vw, 58px); font-weight: 600; letter-spacing: .22em; text-indent: .22em; text-shadow: 0 0 24px rgba(95,246,236,.4); }
-  .sub { margin: 10px 0 0; text-transform: uppercase; letter-spacing: .2em; font-size: 13px; color: rgba(200,236,238,.72); }
-  .rule { width: 64px; height: 2px; margin: 22px auto; background: var(--coral); }
-  p.blurb { margin: 0 0 28px; color: rgba(225,240,242,.8); line-height: 1.6; }
-  .soon { display: inline-block; padding: 10px 18px; border: 1px solid rgba(95,246,236,.45); border-radius: 999px;
-           font-size: 12px; letter-spacing: .24em; text-transform: uppercase; color: var(--aqua); }
-  .back { display: block; margin-top: 28px; color: rgba(200,236,238,.6); font-size: 14px; text-decoration: none; }
-  .back:hover { color: #fff; }
+  .live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--dim); margin-right: 6px; }
+  .live.on { background: var(--aqua); box-shadow: 0 0 10px var(--aqua); }
+  .tw { overflow-x: auto; }
 </style>
 </head>
 <body>
-  <div data-ailona-nav data-fixed></div>
-  <main>
-    <div class="orb" aria-hidden="true"></div>
-    <h1>LUMA•MONITOR</h1>
-    <p class="sub">Token monitoring</p>
-    <div class="rule"></div>
-    <p class="blurb">See what every task really costs in tokens, by plan.</p>
-    <span class="soon">Coming soon</span>
-    <a class="back" href="https://ailona.io">← Back to all tools</a>
-  </main>
+<header class="top">
+  <div data-ailona-nav data-compact></div>
+  <h1>LUMA<b>•</b>MONITOR</h1>
+  <span class="muted" id="lastSeen"><span class="live"></span>—</span>
+  <span class="spacer"></span>
+  <input type="month" id="month" aria-label="Month">
+  <button class="btn" id="refresh" title="Refresh">↻</button>
+  <button class="btn" data-open="manualPanel">+ Log estimate</button>
+  <button class="btn" data-open="setupPanel">Connect tools</button>
+  <button class="btn" data-open="settingsPanel">Settings</button>
+</header>
+
+<main id="app">
+  <div id="warnings"></div>
+
+  <section class="kpis">
+    <div class="card kpi"><div class="l">API-equivalent spend</div><div class="v" id="kCost">—</div><div class="s" id="kCostS"></div></div>
+    <div class="card kpi"><div class="l">Tokens</div><div class="v" id="kTok">—</div><div class="s" id="kTokS"></div></div>
+    <div class="card kpi"><div class="l">Tasks</div><div class="v" id="kTasks">—</div><div class="s" id="kTasksS"></div></div>
+    <div class="card kpi"><div class="l">Avg cost per task</div><div class="v" id="kAvg">—</div><div class="s" id="kAvgS"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>Is your plan worth it?</h2>
+    <div class="plans" id="plans"></div>
+    <p class="note" style="margin:12px 0 0">Compares what this month's tasks would have cost at API prices with the flat price of your plan. Anthropic and OpenAI don't publish exact plan limits, so this shows value, not how close you are to a cap.</p>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Daily spend (API-equivalent)</h2>
+      <div id="chart"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="card">
+      <h2>Top models</h2>
+      <div class="bars" id="models"></div>
+      <h2 style="margin-top:20px">By tool</h2>
+      <div class="bars" id="sources"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Tasks</h2>
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Search task, client, model…" style="flex:1;min-width:200px">
+      <select id="fSource"><option value="">All tools</option><option value="claude_code">Claude Code</option><option value="claude_desktop">Claude desktop</option><option value="codex">Codex</option></select>
+      <select id="fClient"><option value="">All clients</option></select>
+      <button class="btn" id="csv">Export CSV</button>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr>
+          <th>When</th><th>Task</th><th>Client</th><th>Tool</th><th>Model</th>
+          <th class="num">Requests</th><th class="num">Tokens</th><th class="num">Cache</th><th class="num">Cost</th><th class="num">Time</th><th></th>
+        </tr></thead>
+        <tbody id="tasks"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<!-- login -->
+<div class="overlay" id="login">
+  <div class="panel">
+    <div class="orb"></div>
+    <h3>LumaMonitor</h3>
+    <p>Enter your LumaMonitor key. It's printed in the <code>monitorapi</code> container log on the VPS the first time it starts.</p>
+    <form id="loginForm" style="display:grid;gap:10px;margin-top:14px">
+      <input type="password" id="keyIn" placeholder="lm_…" autocomplete="current-password" required>
+      <button class="btn primary" type="submit">Open dashboard</button>
+      <div id="loginErr" class="bad" style="min-height:18px;font-size:13px"></div>
+    </form>
+  </div>
+</div>
+
+<!-- setup -->
+<div class="overlay" id="setupPanel">
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h3>Connect your tools</h3><button class="btn small" data-close>Close</button></div>
+    <p>Claude Code and Codex already have an official usage feed built in (OpenTelemetry). You only need to point it here. Neither sends your prompt text with these settings.</p>
+
+    <h4>1 · Claude Code (terminal, IDE, and the Code tab in the Claude desktop app)</h4>
+    <p>Add this to <code>~/.claude/settings.json</code> (merge into any existing <code>"env"</code> block), then start a new session.</p>
+    <pre id="snipClaude"></pre>
+
+    <h4>2 · Codex (CLI and the Codex in the ChatGPT desktop app)</h4>
+    <p>Add this to <code>~/.codex/config.toml</code> (merge into any existing <code>[otel]</code> section), then restart Codex. Both surfaces read the same file.</p>
+    <pre id="snipCodex"></pre>
+
+    <h4>3 · Claude desktop agent work without a feed</h4>
+    <p>Regular agent work in the Claude app doesn't send a usage feed. Log it by hand with <b>+ Log estimate</b>. It's marked as an estimate everywhere.</p>
+
+    <h4>Check it's arriving</h4>
+    <p>Run one prompt in each tool, wait about 10 seconds, then press the button. You should see <code>claude_code.api_request</code> and <code>codex.sse_event</code> events.</p>
+    <button class="btn" id="rawBtn">Show latest raw events</button>
+    <pre id="raw" style="display:none;max-height:320px"></pre>
+    <p class="note">Keep your key private. Anyone who has it can send data to your dashboard and read it.</p>
+  </div>
+</div>
+
+<!-- manual estimate -->
+<div class="overlay" id="manualPanel">
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h3>Log an estimate</h3><button class="btn small" data-close>Close</button></div>
+    <p>For work that has no usage feed, like agent tasks in the Claude app. Fill in tokens, cost, or both.</p>
+    <form id="manualForm">
+      <div class="formrow">
+        <label>Task<input name="label" required placeholder="e.g. Q4 market deck"></label>
+        <label>Client<input name="client_tag" placeholder="optional"></label>
+        <label>Tool<select name="source"><option value="claude_desktop">Claude desktop</option><option value="claude_code">Claude Code</option><option value="codex">Codex</option><option value="other">Other</option></select></label>
+      </div>
+      <div class="formrow">
+        <label>Date<input type="date" name="date"></label>
+        <label>Tokens (approx.)<input type="number" name="tokens" min="0" step="1000"></label>
+        <label>API-equivalent $<input type="number" name="cost_usd" min="0" step="0.01"></label>
+      </div>
+      <label class="note" style="display:grid;gap:4px">Note<input name="note" placeholder="optional"></label>
+      <div style="margin-top:14px;display:flex;gap:10px"><button class="btn primary" type="submit">Save estimate</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- settings -->
+<div class="overlay" id="settingsPanel">
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h3>Settings</h3><button class="btn small" data-close>Close</button></div>
+    <h4>Your plans</h4>
+    <p class="note">Pick what you pay for and adjust a price if yours differs.</p>
+    <div id="planSettings"></div>
+    <h4>API prices (USD per 1M tokens)</h4>
+    <p class="note">Only used when a tool doesn't report its own cost. Claude Code reports exact cost, Codex doesn't. Matching is by model-name prefix. Update these when OpenAI changes its prices.</p>
+    <textarea id="pricingJson" rows="12" style="width:100%;font-family:ui-monospace,monospace;font-size:12px"></textarea>
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn primary" id="saveSettings">Save</button>
+      <span id="settingsMsg" class="note"></span>
+      <span class="spacer"></span>
+      <button class="btn" id="logout">Sign out</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var API = '/api/monitor';
+  var OTLP = 'https://lumamonitor.ailona.io/otlp';
+  var KEY = '';
+  try { KEY = localStorage.getItem('lm_key') || ''; } catch (e) {}
+  var STATE = null, OPEN = {};
+  var SRC = {
+    claude_code: { name: 'Claude Code', color: '#ff8a68' },
+    claude_desktop: { name: 'Claude desktop', color: '#ffd27a' },
+    codex: { name: 'Codex', color: '#5ff6ec' },
+    other: { name: 'Other', color: '#b49cff' }
+  };
+  var VENDOR = { anthropic: 'Anthropic · Claude', openai: 'OpenAI · ChatGPT / Codex' };
+  var $ = function (s) { return document.querySelector(s); };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function money(n) { n = n || 0; return '$' + (n >= 100 ? n.toFixed(0) : n >= 0.1 || n === 0 ? n.toFixed(2) : n.toFixed(3)); }
+  function modelName(m) { return String(m || '?').replace(/^claude-/, ''); }
+  function clientName(c) { c = String(c || '').toLowerCase(); if (!c) return ''; if (/desktop|app/.test(c)) return 'ChatGPT app'; if (/vscode|ide/.test(c)) return 'IDE'; if (/exec/.test(c)) return 'codex exec'; if (/cli|tui/.test(c)) return 'CLI'; return c; }
+  function toks(n) { n = n || 0; if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B'; if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M'; if (n >= 1e3) return (n / 1e3).toFixed(1) + 'k'; return String(n); }
+  function dur(sec) { if (sec < 60) return Math.round(sec) + 's'; if (sec < 3600) return Math.round(sec / 60) + 'm'; return (sec / 3600).toFixed(1) + 'h'; }
+  function when(ts) { var d = new Date(ts * 1000); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); }
+  function ago(ts) { var s = Date.now() / 1000 - ts; if (s < 90) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' d ago'; }
+
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ Authorization: 'Bearer ' + KEY }, opts.headers || {});
+    if (opts.json !== undefined) { opts.method = opts.method || 'POST'; opts.body = JSON.stringify(opts.json); opts.headers['Content-Type'] = 'application/json'; }
+    return fetch(API + path, opts).then(function (r) {
+      if (r.status === 401) { showLogin('That key was not accepted.'); throw new Error('unauthorized'); }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
+  function showLogin(msg) { $('#login').classList.add('open'); $('#loginErr').textContent = msg || ''; setTimeout(function () { $('#keyIn').focus(); }, 50); }
+  $('#loginForm').addEventListener('submit', function (e) {
+    e.preventDefault(); KEY = $('#keyIn').value.trim();
+    try { localStorage.setItem('lm_key', KEY); } catch (err) {}
+    $('#login').classList.remove('open'); load();
+  });
+
+  // panels
+  document.addEventListener('click', function (e) {
+    var o = e.target.closest('[data-open]'); if (o) { $('#' + o.dataset.open).classList.add('open'); if (o.dataset.open === 'setupPanel') fillSnippets(); if (o.dataset.open === 'settingsPanel') fillSettings(); }
+    if (e.target.closest('[data-close]') || e.target.classList.contains('overlay') && e.target.id !== 'login') { var ov = e.target.closest('.overlay'); if (ov && ov.id !== 'login') ov.classList.remove('open'); }
+    var cp = e.target.closest('.copy'); if (cp) { var t = cp.parentNode.dataset.text; navigator.clipboard && navigator.clipboard.writeText(t); cp.textContent = 'Copied'; setTimeout(function () { cp.textContent = 'Copy'; }, 1200); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.querySelectorAll('.overlay.open').forEach(function (o) { if (o.id !== 'login') o.classList.remove('open'); }); });
+
+  function setPre(el, text) { el.dataset.text = text; el.innerHTML = '<button class="btn small copy" type="button">Copy</button>' + esc(text); }
+  function fillSnippets() {
+    var k = KEY || 'YOUR_KEY';
+    setPre($('#snipClaude'), JSON.stringify({ env: {
+      CLAUDE_CODE_ENABLE_TELEMETRY: '1',
+      OTEL_LOGS_EXPORTER: 'otlp',
+      OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json',
+      OTEL_EXPORTER_OTLP_ENDPOINT: OTLP,
+      OTEL_EXPORTER_OTLP_HEADERS: 'Authorization=Bearer ' + k,
+      OTEL_LOGS_EXPORT_INTERVAL: '5000'
+    } }, null, 2));
+    setPre($('#snipCodex'), '[otel]\nenvironment = "personal"\nlog_user_prompt = false\n\n[otel.exporter.otlp-http]\nendpoint = "' + OTLP + '/v1/logs"\nprotocol = "binary"\n\n[otel.exporter.otlp-http.headers]\n"Authorization" = "Bearer ' + k + '"');
+  }
+  $('#rawBtn').addEventListener('click', function () {
+    api('/raw').then(function (d) {
+      var el = $('#raw'); el.style.display = 'block';
+      el.textContent = d.events.length ? d.events.map(function (e) { return new Date(e.ts * 1000).toLocaleTimeString() + '  ' + (e.service || '?') + '  ' + (e.event || '?') + '\n    ' + JSON.stringify(e.attrs).slice(0, 400); }).join('\n') : 'Nothing has arrived yet.';
+    });
+  });
+
+  // month
+  var now = new Date();
+  $('#month').value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  $('#month').addEventListener('change', load);
+  $('#refresh').addEventListener('click', load);
+  ['#q', '#fSource', '#fClient'].forEach(function (s) { $(s).addEventListener('input', renderTasks); });
+
+  function load() {
+    if (!KEY) { showLogin(); return; }
+    var tz = -new Date().getTimezoneOffset();
+    api('/summary?month=' + $('#month').value + '&tz=' + tz).then(function (d) { STATE = d; render(); }).catch(function (e) { if (e.message !== 'unauthorized') $('#warnings').innerHTML = '<div class="warn">Could not reach the LumaMonitor service (' + esc(e.message) + '). If you just deployed, give the VPS a minute.</div>'; });
+  }
+
+  function render() {
+    var d = STATE, t = d.totals, tasks = d.tasks;
+    var tokAll = t.input + t.output + t.cache_read + t.cache_write;
+    tasks.forEach(function (x) { x.tokens = x.tokens || 0; });
+    var manualTok = tasks.filter(function (x) { return x.manual; }).reduce(function (a, x) { return a + x.tokens; }, 0);
+    $('#kCost').textContent = money(t.cost);
+    $('#kCostS').textContent = t.cost_estimated > 0.0005 ? money(t.cost_estimated) + ' of it estimated' : 'all from reported costs';
+    $('#kTok').textContent = toks(tokAll + manualTok);
+    $('#kTokS').textContent = tokAll ? Math.round(100 * t.cache_read / tokAll) + '% cache reads · ' + toks(t.output) + ' output' : '';
+    $('#kTasks').textContent = tasks.length;
+    $('#kTasksS').textContent = t.requests + ' model requests';
+    $('#kAvg').textContent = tasks.length ? money(t.cost / tasks.length) : '—';
+    var top = tasks.slice().sort(function (a, b) { return b.cost - a.cost; })[0];
+    $('#kAvgS').textContent = top ? 'priciest: ' + (top.label || shortId(top.session_id)) + ' ' + money(top.cost) : '';
+
+    var ls = $('#lastSeen');
+    ls.innerHTML = d.last_event ? '<span class="live' + (Date.now() / 1000 - d.last_event < 900 ? ' on' : '') + '"></span>last event ' + ago(d.last_event) : '<span class="live"></span>no data yet';
+
+    var w = '';
+    if (!d.all_time_requests) w += '<div class="warn">No usage has arrived yet. Open <b>Connect tools</b> to point Claude Code and Codex here.</div>';
+    if (d.unpriced_models && d.unpriced_models.length) w += '<div class="warn" style="margin-top:8px">No API price is set for: <b>' + d.unpriced_models.map(esc).join(', ') + '</b>, so they count as $0. Add them in Settings.</div>';
+    $('#warnings').innerHTML = w;
+
+    renderPlans(); renderChart(); renderBars(); renderClientFilter(); renderTasks();
+  }
+
+  function shortId(s) { s = String(s || ''); return s.length > 14 ? s.slice(0, 8) + '…' : s; }
+
+  function renderPlans() {
+    var d = STATE, plans = d.settings.plans, out = '';
+    Object.keys(VENDOR).forEach(function (v) {
+      var p = plans[v] || { options: {}, selected: 'none' };
+      var price = p.options[p.selected] || 0;
+      var apiCost = d.api_by_vendor[v] || 0;
+      var verdict;
+      if (p.selected === 'none') verdict = '<span class="muted">Pick your plan in Settings to compare.</span>';
+      else if (apiCost >= price) verdict = '<span class="good">The plan is worth it. API would have cost ' + money(apiCost - price) + ' more (' + (price ? (apiCost / price).toFixed(1) + '×' : '') + ').</span>';
+      else verdict = '<span class="bad">At API prices you\'d have paid ' + money(price - apiCost) + ' less this month.</span>';
+      out += '<div class="plan"><div class="vendor">' + VENDOR[v] + '</div>' +
+        '<div class="row"><span>Your plan</span><b>' + esc(p.selected === 'none' ? 'not set' : p.selected + ' · ' + money(price) + '/mo') + '</b></div>' +
+        '<div class="row"><span>Same tasks at API prices</span><b>' + money(apiCost) + '</b></div>' +
+        '<div class="verdict">' + verdict + '</div></div>';
+    });
+    $('#plans').innerHTML = out;
+  }
+
+  function renderChart() {
+    var d = STATE, parts = $('#month').value.split('-'), y = +parts[0], m = +parts[1];
+    var days = new Date(y, m, 0).getDate(), W = 720, H = 220, pad = { l: 44, r: 8, t: 10, b: 24 };
+    var srcs = Object.keys(SRC), max = 0, cols = [];
+    for (var i = 1; i <= days; i++) {
+      var key = y + '-' + String(m).padStart(2, '0') + '-' + String(i).padStart(2, '0');
+      var v = d.by_day[key] || {}, sum = 0;
+      srcs.forEach(function (s) { sum += v[s] || 0; });
+      max = Math.max(max, sum); cols.push(v);
+    }
+    max = max || 1;
+    var nice = Math.pow(10, Math.floor(Math.log10(max))); var step = [1, 2, 5, 10].map(function (k) { return k * nice; }).find(function (s) { return max / s <= 4; }); var top = Math.ceil(max / step) * step;
+    var bw = (W - pad.l - pad.r) / days, svg = '';
+    for (var g = 0; g <= top + 1e-9; g += step) {
+      var yy = pad.t + (H - pad.t - pad.b) * (1 - g / top);
+      svg += '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + yy + '" y2="' + yy + '" stroke="rgba(160,220,225,.10)"/>' +
+             '<text x="' + (pad.l - 6) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="10" fill="rgba(200,236,238,.55)">' + money(g) + '</text>';
+    }
+    cols.forEach(function (v, i) {
+      var x = pad.l + i * bw + 1.5, base = H - pad.b, tip = [];
+      srcs.forEach(function (s) {
+        var val = v[s] || 0; if (!val) return;
+        var h = (H - pad.t - pad.b) * val / top; base -= h;
+        svg += '<rect x="' + x + '" y="' + base + '" width="' + Math.max(bw - 3, 1) + '" height="' + h + '" rx="2" fill="' + SRC[s].color + '" opacity=".85"/>';
+        tip.push(SRC[s].name + ' ' + money(val));
+      });
+      if (tip.length) svg += '<rect x="' + x + '" y="' + pad.t + '" width="' + Math.max(bw - 3, 1) + '" height="' + (H - pad.t - pad.b) + '" fill="transparent"><title>' + (i + 1) + ' · ' + tip.join(' · ') + '</title></rect>';
+      if ((i + 1) % 5 === 1 || i + 1 === days) svg += '<text x="' + (x + bw / 2) + '" y="' + (H - 7) + '" text-anchor="middle" font-size="10" fill="rgba(200,236,238,.55)">' + (i + 1) + '</text>';
+    });
+    $('#chart').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' + svg + '</svg>';
+    $('#legend').innerHTML = srcs.filter(function (s) { return STATE.by_source[s]; }).map(function (s) { return '<span><i style="background:' + SRC[s].color + '"></i>' + SRC[s].name + '</span>'; }).join('');
+  }
+
+  function renderBars() {
+    var d = STATE;
+    var models = Object.keys(d.by_model).slice(0, 6), mmax = Math.max.apply(null, models.map(function (k) { return d.by_model[k].cost; }).concat([1e-9]));
+    $('#models').innerHTML = models.length ? models.map(function (k) { var v = d.by_model[k], c = (SRC[v.source] || SRC.other).color; return '<div class="b"><span class="name" title="' + esc(k) + '">' + esc(k) + '</span><span class="track"><span class="fill" style="display:block;width:' + (100 * v.cost / mmax) + '%;background:' + c + '"></span></span><span class="n">' + money(v.cost) + '</span></div>'; }).join('') : '<div class="muted">—</div>';
+    var srcs = Object.keys(d.by_source), smax = Math.max.apply(null, srcs.map(function (k) { return d.by_source[k].cost; }).concat([1e-9]));
+    $('#sources').innerHTML = srcs.length ? srcs.map(function (k) { var v = d.by_source[k], s = SRC[k] || SRC.other; return '<div class="b"><span class="name">' + s.name + '</span><span class="track"><span class="fill" style="display:block;width:' + (100 * v.cost / smax) + '%;background:' + s.color + '"></span></span><span class="n">' + money(v.cost) + '</span></div>'; }).join('') : '<div class="muted">—</div>';
+  }
+
+  function renderClientFilter() {
+    var sel = $('#fClient'), cur = sel.value, set = {};
+    STATE.tasks.forEach(function (t) { if (t.client_tag) set[t.client_tag] = 1; });
+    sel.innerHTML = '<option value="">All clients</option>' + Object.keys(set).sort().map(function (c) { return '<option' + (c === cur ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('');
+  }
+
+  function filtered() {
+    var q = $('#q').value.toLowerCase(), fs = $('#fSource').value, fc = $('#fClient').value;
+    return STATE.tasks.filter(function (t) {
+      if (fs && t.source !== fs) return false;
+      if (fc && t.client_tag !== fc) return false;
+      if (q && [t.label, t.client_tag, t.session_id, (t.models || []).join(' '), t.note].join(' ').toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+  }
+
+  function renderTasks() {
+    if (!STATE) return;
+    var list = filtered(), tb = $('#tasks');
+    if (!list.length) { tb.innerHTML = '<tr><td colspan="11" class="empty">' + (STATE.tasks.length ? 'No tasks match the filter.' : 'No tasks this month yet.<br>Each Claude Code or Codex session shows up here as one task.') + '</td></tr>'; return; }
+    var html = '';
+    list.forEach(function (t) {
+      var s = SRC[t.source] || SRC.other, cacheTot = t.input + t.cache_read;
+      html += '<tr class="task" data-sid="' + esc(t.session_id) + '">' +
+        '<td style="white-space:nowrap">' + when(t.start) + '</td>' +
+        '<td><input class="edit" data-f="label" value="' + esc(t.label || '') + '" placeholder="' + esc(t.manual ? 'Untitled estimate' : 'Name this task · ' + shortId(t.session_id)) + '"></td>' +
+        '<td><input class="edit" data-f="client_tag" value="' + esc(t.client_tag || '') + '" placeholder="—" style="min-width:80px" list="clientList"></td>' +
+        '<td><span class="badge src-' + esc(t.source) + '">' + s.name + '</span>' + (t.client && !t.manual && t.source === 'codex' ? '<div class="muted" style="font-size:11px;margin-top:2px">' + esc(clientName(t.client)) + '</div>' : '') + '</td>' +
+        '<td class="muted" style="font-size:12px;white-space:nowrap">' + (t.models || []).map(function (m) { return esc(modelName(m)); }).join('<br>') + '</td>' +
+        '<td class="num">' + (t.manual ? '—' : t.requests) + '</td>' +
+        '<td class="num">' + toks(t.tokens) + '</td>' +
+        '<td class="num muted">' + (t.manual || !cacheTot ? '—' : Math.round(100 * t.cache_read / cacheTot) + '%') + '</td>' +
+        '<td class="num">' + money(t.cost) + (t.estimated ? '<span class="est" title="' + (t.manual ? 'Logged by hand' : 'Calculated from the price table, not reported by the tool') + '">est</span>' : '') + '</td>' +
+        '<td class="num muted">' + (t.manual ? '—' : dur(t.end - t.start)) + '</td>' +
+        '<td class="menu-cell">' + (t.manual ? '<button class="btn small" data-act="del">Delete</button>' : '<button class="btn small" data-act="detail">' + (OPEN[t.session_id] ? 'Hide' : 'Details') + '</button> <button class="btn small" data-act="merge" title="Merge this session into another task">Merge</button> <button class="btn small" data-act="hide" title="Hide from totals">✕</button>') + '</td></tr>';
+      if (OPEN[t.session_id]) html += '<tr class="detail"><td colspan="11" id="det-' + cssId(t.session_id) + '">Loading…</td></tr>';
+    });
+    var clients = {}; STATE.tasks.forEach(function (t) { if (t.client_tag) clients[t.client_tag] = 1; });
+    html += '<datalist id="clientList">' + Object.keys(clients).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>';
+    tb.innerHTML = html;
+    Object.keys(OPEN).forEach(loadDetail);
+  }
+  function cssId(s) { return String(s).replace(/[^a-zA-Z0-9_-]/g, '_'); }
+
+  function loadDetail(sid) {
+    var cell = document.getElementById('det-' + cssId(sid)); if (!cell) return;
+    api('/task/' + encodeURIComponent(sid)).then(function (d) {
+      cell.innerHTML = '<table><thead><tr><th>Time</th><th>Model</th><th class="num">Input</th><th class="num">Output</th><th class="num">Cache read</th><th class="num">Cache write</th><th class="num">Reasoning</th><th class="num">Cost</th><th class="num">Latency</th></tr></thead><tbody>' +
+        d.requests.map(function (r) { return '<tr><td>' + new Date(r.ts * 1000).toLocaleTimeString() + '</td><td>' + esc(r.model || '?') + '</td><td class="num">' + toks(r.input_tokens) + '</td><td class="num">' + toks(r.output_tokens) + '</td><td class="num">' + toks(r.cache_read_tokens) + '</td><td class="num">' + toks(r.cache_write_tokens) + '</td><td class="num">' + toks(r.reasoning_tokens) + '</td><td class="num">' + money(r.cost) + (r.estimated ? '<span class="est">est</span>' : '') + '</td><td class="num">' + (r.duration_ms ? (r.duration_ms / 1000).toFixed(1) + 's' : '—') + '</td></tr>'; }).join('') + '</tbody></table>';
+    });
+  }
+
+  $('#tasks').addEventListener('change', function (e) {
+    var inp = e.target.closest('.edit'); if (!inp) return;
+    var sid = inp.closest('tr').dataset.sid, body = {}; body[inp.dataset.f] = inp.value.trim();
+    api('/task/' + encodeURIComponent(sid), { json: body }).then(function () {
+      var t = STATE.tasks.find(function (x) { return x.session_id === sid; }); if (t) t[inp.dataset.f] = body[inp.dataset.f] || null;
+      if (inp.dataset.f === 'client_tag') renderClientFilter();
+    });
+  });
+  $('#tasks').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.classList.contains('edit')) e.target.blur(); });
+  $('#tasks').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]'); if (!b) return;
+    var sid = b.closest('tr').dataset.sid, act = b.dataset.act;
+    if (act === 'detail') { if (OPEN[sid]) delete OPEN[sid]; else OPEN[sid] = 1; renderTasks(); }
+    if (act === 'hide' && confirmInline(b, 'Hide?')) api('/task/' + encodeURIComponent(sid), { json: { hidden: true } }).then(load);
+    if (act === 'del' && confirmInline(b, 'Sure?')) api('/task/' + encodeURIComponent(sid), { json: { delete: true } }).then(load);
+    if (act === 'merge') openMerge(b, sid);
+  });
+  function confirmInline(b, txt) { if (b.dataset.armed) return true; b.dataset.armed = 1; b.textContent = txt; setTimeout(function () { delete b.dataset.armed; renderTasks(); }, 2500); return false; }
+  function openMerge(btn, sid) {
+    var others = STATE.tasks.filter(function (t) { return t.session_id !== sid && !t.manual; });
+    if (!others.length) { btn.textContent = 'No other tasks'; return; }
+    var sel = document.createElement('select');
+    sel.innerHTML = '<option value="">Merge into…</option>' + others.map(function (t) { return '<option value="' + esc(t.session_id) + '">' + esc((t.label || shortId(t.session_id)) + ' · ' + when(t.start)) + '</option>'; }).join('');
+    btn.replaceWith(sel); sel.focus();
+    sel.addEventListener('change', function () { if (sel.value) api('/task/' + encodeURIComponent(sid), { json: { merged_into: sel.value } }).then(load); });
+  }
+
+  $('#csv').addEventListener('click', function () {
+    var rows = [['start', 'task', 'client', 'tool', 'models', 'requests', 'input', 'output', 'cache_read', 'cache_write', 'tokens', 'cost_usd', 'estimated', 'session_id']];
+    filtered().forEach(function (t) { rows.push([new Date(t.start * 1000).toISOString(), t.label || '', t.client_tag || '', (SRC[t.source] || SRC.other).name, (t.models || []).join(' '), t.requests, t.input, t.output, t.cache_read, t.cache_write, t.tokens, t.cost.toFixed(4), t.estimated ? 'yes' : 'no', t.session_id]); });
+    var csv = rows.map(function (r) { return r.map(function (c) { c = String(c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'lumamonitor-' + $('#month').value + '.csv'; a.click();
+  });
+
+  $('#manualForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var f = new FormData(e.target), body = {};
+    f.forEach(function (v, k) { body[k] = v; });
+    api('/manual', { json: body }).then(function () { e.target.reset(); $('#manualPanel').classList.remove('open'); load(); });
+  });
+
+  function fillSettings() {
+    if (!STATE) return;
+    var plans = STATE.settings.plans, html = '';
+    Object.keys(VENDOR).forEach(function (v) {
+      var p = plans[v];
+      html += '<div class="formrow"><label>' + VENDOR[v] + '<select data-plan="' + v + '">' + Object.keys(p.options).map(function (o) { return '<option' + (o === p.selected ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>' +
+        Object.keys(p.options).filter(function (o) { return o !== 'none'; }).map(function (o) { return '<label>' + esc(o) + ' $/mo<input type="number" min="0" step="1" data-price="' + v + '" data-opt="' + esc(o) + '" value="' + p.options[o] + '"></label>'; }).join('') + '</div>';
+    });
+    $('#planSettings').innerHTML = html;
+    $('#pricingJson').value = JSON.stringify(STATE.settings.pricing, null, 2);
+    $('#settingsMsg').textContent = '';
+  }
+  $('#saveSettings').addEventListener('click', function () {
+    var plans = JSON.parse(JSON.stringify(STATE.settings.plans)), pricing;
+    document.querySelectorAll('[data-plan]').forEach(function (s) { plans[s.dataset.plan].selected = s.value; });
+    document.querySelectorAll('[data-price]').forEach(function (i) { plans[i.dataset.price].options[i.dataset.opt] = +i.value || 0; });
+    try { pricing = JSON.parse($('#pricingJson').value); } catch (e) { $('#settingsMsg').textContent = 'The price table is not valid JSON.'; return; }
+    api('/settings', { json: { plans: plans, pricing: pricing } }).then(function () { $('#settingsMsg').textContent = 'Saved.'; load(); });
+  });
+  $('#logout').addEventListener('click', function () { try { localStorage.removeItem('lm_key'); } catch (e) {} KEY = ''; location.reload(); });
+
+  load();
+  setInterval(function () { if (KEY && !document.hidden && !document.querySelector('.overlay.open') && !(document.activeElement && document.activeElement.classList.contains('edit'))) load(); }, 60000);
+})();
+</script>
 </body>
 </html>

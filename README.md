@@ -37,6 +37,16 @@ Edit the `TOOLS` list at the top of the script to rename tools, change subtitles
 
 Render mode: `index.html?capture=1` exposes `window.__frame(t)`, which draws a deterministic 1920×1080 frame (16 s seamless loop, 4 s per tool) for exporting video or GIF.
 
+## LumaMonitor
+
+Token monitoring for Claude Code and Codex (CLI + the Codex in the ChatGPT app), per task. It doesn't count tokens itself: both tools already emit an official OpenTelemetry usage feed, and LumaMonitor receives it.
+
+- `services/monitor-api/` takes OTLP/HTTP logs at `/otlp/v1/logs` (JSON or protobuf, gzip ok), stores one row per model request in SQLite (`monitor-data` volume) and serves the dashboard API at `/api/monitor/`.
+- `sites/lumamonitor/` is the dashboard: API-equivalent spend, plan-vs-API comparison, daily chart, tasks (one session = one task; rename, tag a client, merge, hide), CSV export, and hand-logged estimates for work that has no feed.
+- One key protects intake and dashboard. Set `LUMAMONITOR_KEY` in the Hostinger project, or read the generated key from the `monitorapi` log (`generated key: lm_…`).
+- Setup snippets for `~/.claude/settings.json` and `~/.codex/config.toml` are under **Connect tools** in the dashboard.
+- Claude Code reports exact cost per request. Codex doesn't, so its cost comes from the price table in `defaults.json` (editable in Settings) and is marked `est`.
+
 ## Deploy
 
 The VPS runs the compose project `ailona` (from `deploy/docker-compose.yml`). The `sync` container pulls `main` every 60 seconds, so **pushing to `main` deploys** within a minute. `nginx.conf` changes are picked up automatically too.

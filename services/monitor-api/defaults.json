@@ -1,0 +1,24 @@
+{
+  "_note": "USD per 1M tokens. Used only when a tool doesn't report its own cost (Claude Code reports cost_usd; Codex doesn't). Editable in the dashboard under Settings. OpenAI rates from openai.com/api/pricing, checked 2026-12-14.",
+  "pricing": {
+    "gpt-5.5":        {"input": 5.00, "cache_read": 0.50,  "output": 30.00},
+    "gpt-5.4-mini":   {"input": 0.75, "cache_read": 0.075, "output": 4.50},
+    "gpt-5.4":        {"input": 2.50, "cache_read": 0.25,  "output": 15.00},
+    "gpt-5.3-codex":  {"input": 1.75, "cache_read": 0.175, "output": 14.00},
+    "gpt-5-codex":    {"input": 1.25, "cache_read": 0.125, "output": 10.00},
+    "gpt-5":          {"input": 1.25, "cache_read": 0.125, "output": 10.00},
+    "claude-opus":    {"input": 5.00, "cache_read": 0.50,  "cache_write": 6.25, "output": 25.00},
+    "claude-sonnet":  {"input": 3.00, "cache_read": 0.30,  "cache_write": 3.75, "output": 15.00},
+    "claude-haiku":   {"input": 1.00, "cache_read": 0.10,  "cache_write": 1.25, "output": 5.00}
+  },
+  "plans": {
+    "anthropic": {
+      "options": {"none": 0, "Claude Pro": 20, "Claude Max 5x": 100, "Claude Max 20x": 200},
+      "selected": "none"
+    },
+    "openai": {
+      "options": {"none": 0, "ChatGPT Plus": 20, "ChatGPT Pro": 200},
+      "selected": "none"
+    }
+  }
+}
