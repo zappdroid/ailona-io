@@ -1,15 +1,15 @@
 /* ailona.io shared brand menu.
    Put <div data-ailona-nav></div> where the brand goes and load this file.
-   data-context="home"  → main site (home, About, Projects): the dropdown only offers About us; the tools are the neural buttons.
+   data-context="home"  → main site (home, About, Projects): the dropdown offers only About us and Projects; the tools are the neural buttons.
    (default) project    → inside a tool: About us plus the Projects list.
    data-fixed = fixed top-left · data-compact = small version for app toolbars. */
 (function () {
   var ROOT = 'https://ailona.io';
   var APPS = [
-    ['LumaPixel', 'https://lumapixel.ailona.io', 'lumapixel'],
-    ['LumaMotion', 'https://lumamotion.ailona.io', 'lumamotion'],
-    ['LumaPDF', 'https://lumapdf.ailona.io', 'lumapdf'],
-    ['LumaMonitor', 'https://lumamonitor.ailona.io', 'lumamonitor'],
+    ['LUMA•PIXEL', 'https://lumapixel.ailona.io', 'lumapixel'],
+    ['LUMA•MOTION', 'https://lumamotion.ailona.io', 'lumamotion'],
+    ['LUMA•PDF', 'https://lumapdf.ailona.io', 'lumapdf'],
+    ['LUMA•MONITOR', 'https://lumamonitor.ailona.io', 'lumamonitor'],
   ];
   var local = !/ailona\.io$/.test(location.hostname);      // previews: keep links relative
   var here = location.hostname.split('.')[0];
@@ -20,7 +20,9 @@
     var nav = document.createElement('div');
     nav.className = 'ai-nav' + (slot.hasAttribute('data-fixed') ? ' ai-nav-fixed' : '') + (slot.hasAttribute('data-compact') ? ' compact' : '');
     var items = '<a role="menuitem" href="' + url(ROOT + '/about/') + '">About us</a>';
-    if (!home) {
+    if (home) {
+      items += '<a role="menuitem" href="' + url(ROOT + '/projects/') + '">Projects</a>';
+    } else {
       items += '<div class="ai-label">Projects</div>' + APPS.map(function (a) {
         return '<a role="menuitem" href="' + url(a[1], a[2]) + '"' + (here === a[2] ? ' aria-current="page"' : '') + '>' + a[0] + '</a>';
       }).join('');

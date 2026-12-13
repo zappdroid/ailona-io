@@ -96,6 +96,7 @@ body[data-view="editor"] #editor { display: flex; }
 .topbar { display: flex; align-items: center; gap: 4px; height: 52px; padding: 0 10px 0 14px; background: var(--bg2); border-bottom: 1px solid var(--line); flex: none; }
 .mark { font-weight: 600; letter-spacing: .14em; text-decoration: none; color: var(--text); margin-right: 10px; font-size: 15px; }
 .mark span { color: var(--accent); }
+.mark i { font-style: normal; color: var(--accent); opacity: .8; margin: 0 .05em; }
 .docname { width: 220px; max-width: 30vw; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: transparent; font-weight: 500; text-overflow: ellipsis; }
 .docname:hover { border-color: var(--line2); } .docname:focus { outline: none; border-color: var(--accent); background: var(--panel); }
 .sep { width: 1px; height: 22px; background: var(--line); margin: 0 6px; }

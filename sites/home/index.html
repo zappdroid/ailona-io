@@ -47,10 +47,10 @@
    Edit TOOLS to change names, subtitles and links.
    ============================================================ */
 const TOOLS = [
-  { name: "LUMAPIXEL",   sub: "Image tools",      href: "https://lumapixel.ailona.io" },
-  { name: "LUMAMOTION",  sub: "Video tools",      href: "https://lumamotion.ailona.io" },
-  { name: "LUMAPDF",     sub: "PDF tools",        href: "https://lumapdf.ailona.io" },
-  { name: "LUMAMONITOR", sub: "Token monitoring", href: "https://lumamonitor.ailona.io" },
+  { name: "LUMA•PIXEL",   sub: "Image tools",      href: "https://lumapixel.ailona.io" },
+  { name: "LUMA•MOTION",  sub: "Video tools",      href: "https://lumamotion.ailona.io" },
+  { name: "LUMA•PDF",     sub: "PDF tools",        href: "https://lumapdf.ailona.io" },
+  { name: "LUMA•MONITOR", sub: "Token monitoring", href: "https://lumamonitor.ailona.io" },
 ];
 
 const params   = new URLSearchParams(location.search);
@@ -58,6 +58,7 @@ const CAPTURE  = params.has("capture");          // deterministic render mode fo
 if (CAPTURE) document.documentElement.classList.add("capture");
 const LOOP     = 16;                              // seconds — every drift is periodic in this, so loops are seamless
 const BEAT     = 4;                               // hover heartbeat repeats every 4 s
+const HUB_ALPHA = 0.7;                            // opacity of the aqua tool buttons (1 = full)
 const SLOW     = 1.8;                             // each pulse plays 1.8× slower than a resting heartbeat
 const VW = 1920, VH = 1080;                       // virtual scene size
 const TAU = Math.PI * 2;
@@ -421,18 +422,18 @@ function drawHub(b, t, ph) {
   ctx.globalCompositeOperation = "lighter";
   // halo
   let H = R * (4.2 + 2.2 * k + b.h * 1.2);
-  ctx.globalAlpha = .45 + .15 * idle + .45 * b.h; ctx.drawImage(SPR.aquaHalo, x - H, y - H, H * 2, H * 2);
+  ctx.globalAlpha = HUB_ALPHA * (.45 + .15 * idle + .45 * b.h); ctx.drawImage(SPR.aquaHalo, x - H, y - H, H * 2, H * 2);
   // ripple rings on each beat
   if (b.h > .02 && b.tb > 0) {
     const c = (b.tb % BEAT) / SLOW;
     for (const [off, amp] of [[.1, 1], [.34, .6]]) {
       const p = (c - off) / .75; if (p < 0 || p > 1) continue;
-      ctx.globalAlpha = b.h * amp * (1 - p) * .7;
+      ctx.globalAlpha = HUB_ALPHA * (b.h * amp * (1 - p) * .7);
       ctx.strokeStyle = rgba(AQUA, 1); ctx.lineWidth = (2.2 - 1.6 * p) * Math.max(1, s);
       ctx.beginPath(); ctx.arc(x, y, R * (1.2 + 3.4 * p), 0, TAU); ctx.stroke();
     }
   }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = HUB_ALPHA * (1);
   ctx.globalCompositeOperation = "source-over";
 
   // core
@@ -448,10 +449,10 @@ function drawHub(b, t, ph) {
     const yy = 1 - (i + .5) / N * 2, rr = Math.sqrt(1 - yy * yy), th = i * 2.39996 + rot;
     const xx = Math.cos(th) * rr, zz = Math.sin(th) * rr;
     if (zz < -0.1) continue;
-    ctx.globalAlpha = .25 + .6 * zz;
+    ctx.globalAlpha = HUB_ALPHA * (.25 + .6 * zz);
     ctx.beginPath(); ctx.arc(x + xx * R * 1.16, y + yy * R * 1.16, (.7 + .6 * zz) * Math.max(.8, s), 0, TAU); ctx.fill();
   }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = HUB_ALPHA * (1);
   // glass bead overlay
   const g = R * 1.55; ctx.drawImage(SPR.aquaBead, x - g, y - g, g * 2, g * 2);
 }
