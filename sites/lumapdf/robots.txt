@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://lumapdf.ailona.io/sitemap.xml
+Sitemap: https://ailona.io/sitemap.xml

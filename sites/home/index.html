@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ailona.io — choose your tool</title>
 <meta name="description" content="ailona.io — LumaPixel image tools, LumaMotion video tools, LumaPDF PDF tools and LumaMonitor token monitoring.">
+<link rel="canonical" href="https://ailona.io/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ailona.io">
+<meta property="og:title" content="ailona.io — choose your tool">
+<meta property="og:description" content="LumaPixel image tools, LumaMotion video tools, LumaPDF PDF tools and LumaMonitor token monitoring.">
+<meta property="og:url" content="https://ailona.io/">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="/_shared/nav.css">
+<script src="/_shared/nav.js" defer></script>
 <style>
   @font-face { font-family: "Space Grotesk"; font-weight: 400; font-display: swap; src: url("fonts/space-grotesk-latin-400-normal.woff2") format("woff2"); }
   @font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url("fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
@@ -18,11 +27,15 @@
   .node-link { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%;
                outline: none; -webkit-tap-highlight-color: transparent; }
   .node-link:focus-visible { box-shadow: 0 0 0 2px rgba(95, 246, 236, .55); }
+  .hero .ai-nav-fixed { top: clamp(30px, 3.4vw, 50px); left: clamp(36px, 3.9vw, 66px); }
+  .hero .ai-nav > button { font-size: clamp(22px, 2.1vw, 34px); letter-spacing: 2px; }
+  .capture .ai-nav { display: none; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
 </head>
 <body>
 <header class="hero" id="hero">
+  <div data-ailona-nav data-fixed></div>
   <h1 class="sr">ailona.io — choose your tool: LumaPixel, LumaMotion, LumaPDF, LumaMonitor</h1>
   <canvas id="net" aria-hidden="true"></canvas>
   <nav id="tools" aria-label="ailona tools"></nav>
@@ -42,6 +55,7 @@ const TOOLS = [
 
 const params   = new URLSearchParams(location.search);
 const CAPTURE  = params.has("capture");          // deterministic render mode for video/GIF export
+if (CAPTURE) document.documentElement.classList.add("capture");
 const LOOP     = 16;                              // seconds — every drift is periodic in this, so loops are seamless
 const BEAT     = 0.92;                            // heartbeat period (s) ≈ 65 bpm
 const VW = 1920, VH = 1080;                       // virtual scene size
@@ -484,13 +498,15 @@ function drawChrome(t) {
   const { W, H } = view, s = Math.max(.7, Math.min(1.2, view.s));
   ctx.save();
   ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
-  // wordmark
-  ctx.letterSpacing = `${2 * s}px`;
-  ctx.font = `600 ${30 * s}px "Space Grotesk", system-ui, sans-serif`;
-  ctx.fillStyle = "#f2fbfb"; ctx.fillText("ailona", 56 * s, 70 * s);
-  const w = ctx.measureText("ailona").width;
-  ctx.font = `400 ${30 * s}px "Space Grotesk", system-ui, sans-serif`;
-  ctx.fillStyle = rgba(AQUA, .9); ctx.fillText(".io", 56 * s + w + 2 * s, 70 * s);
+  // wordmark: painted only for video capture; the live page shows the HTML brand menu (/_shared/nav.js)
+  if (CAPTURE) {
+    ctx.letterSpacing = `${2 * s}px`;
+    ctx.font = `600 ${30 * s}px "Space Grotesk", system-ui, sans-serif`;
+    ctx.fillStyle = "#f2fbfb"; ctx.fillText("ailona", 56 * s, 70 * s);
+    const w = ctx.measureText("ailona").width;
+    ctx.font = `400 ${30 * s}px "Space Grotesk", system-ui, sans-serif`;
+    ctx.fillStyle = rgba(AQUA, .9); ctx.fillText(".io", 56 * s + w + 2 * s, 70 * s);
+  }
   // hint
   const anyHover = buttons.some(b => b.h > .3);
   ctx.textAlign = "center";
