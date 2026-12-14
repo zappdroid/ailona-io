@@ -12,8 +12,8 @@
 <meta property="og:description" content="LumaPixel image tools, LumaMotion video tools, LumaPDF PDF tools and LumaMonitor token monitoring.">
 <meta property="og:url" content="https://ailona.io/">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="/_shared/nav.css?v=202612140139">
-<script src="/_shared/nav.js?v=202612140139" defer></script>
+<link rel="stylesheet" href="/_shared/nav.css?v=202612150238">
+<script src="/_shared/nav.js?v=202612150238" defer></script>
 <style>
   @font-face { font-family: "Space Grotesk"; font-weight: 400; font-display: swap; src: url("fonts/space-grotesk-latin-400-normal.woff2") format("woff2"); }
   @font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url("fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
@@ -213,6 +213,7 @@ function build() {
 
   buildBackground();
   buildLinks();
+  placeLabels();
 }
 
 function buildBackground() {
@@ -457,28 +458,74 @@ function drawHub(b, t, ph) {
   const g = R * 1.55; ctx.drawImage(SPR.aquaBead, x - g, y - g, g * 2, g * 2);
 }
 
+/* Label placement. On touch screens every label is shown at once, so pick a side
+   per label that stays on screen and clears the other labels and hubs. */
+function labelScale() { return view.portrait ? Math.min(view.s, view.W / 640) : Math.max(.62, view.s); }
+function labelGeom(b, side, bx, by) {
+  const s = labelScale(), [x, y] = V(bx, by), R = 24 * view.s * 1.25;
+  ctx.save();
+  ctx.font = `600 ${34 * s}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.letterSpacing = `${(.24 * 34 * s).toFixed(1)}px`;
+  const tw = ctx.measureText(b.tool.name).width;
+  ctx.font = `400 ${15 * s}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.letterSpacing = `${(.14 * 14 * s).toFixed(1)}px`;
+  const sw = ctx.measureText(b.tool.sub.toUpperCase()).width;
+  ctx.restore();
+  const w = Math.max(tw, sw);
+  let lx, ly, align, dir;
+  if (side === "right" || side === "left") {
+    dir = side === "right" ? 1 : -1; align = dir > 0 ? "left" : "right";
+    lx = x + dir * (R + 26 * s); ly = y - 6 * s;
+  } else {
+    dir = 0; align = "center"; lx = x;
+    ly = side === "below" ? y + R + 44 * s : y - R - 40 * s;
+  }
+  const x0 = align === "left" ? lx : align === "right" ? lx - w : lx - w / 2;
+  const box = { x0: x0 - 8 * s, x1: x0 + w + 8 * s, y0: ly - 34 * s, y1: ly + 34 * s };
+  return { side, lx, ly, align, dir, tw, box, s, x, y, R };
+}
+const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+function placeLabels() {
+  const taken = [];
+  const hubs = buttons.map(b => { const [x, y] = V(b.bx, b.by), r = 24 * view.s * 1.6;
+    return { x0: x - r, x1: x + r, y0: y - r, y1: y + r }; });
+  for (const b of buttons) {
+    const [x] = V(b.bx, b.by);
+    const pref = view.portrait || x < view.W * .7 ? "right" : "left";
+    const order = [pref, pref === "right" ? "left" : "right", "below", "above"];
+    let pick = null;
+    for (const side of order) {
+      const g = labelGeom(b, side, b.bx, b.by), bx = g.box;
+      const onScreen = bx.x0 >= 0 && bx.x1 <= view.W && bx.y0 >= 70 && bx.y1 <= view.H - 70;
+      const clear = touchOnly || CAPTURE ? !taken.some(t => hit(t, bx)) && !hubs.some(h => hit(h, bx)) : true;
+      if (onScreen && clear) { pick = side; taken.push(bx); break; }
+    }
+    b.side = pick || pref;
+    if (!pick) taken.push(labelGeom(b, b.side, b.bx, b.by).box);
+  }
+}
+
 function drawLabel(b) {
   const vis = touchOnly && !CAPTURE ? Math.max(.75, b.h) : b.h;
   if (vis < .01) return;
-  const s = view.portrait ? Math.min(view.s, view.W / 640) : Math.max(.62, view.s), [x, y] = V(b.x, b.y);
-  const R = 24 * view.s * 1.25;
-  const right = view.portrait || x < view.W * .7;
-  const dir = right ? 1 : -1, slide = (1 - vis) * 14 * dir;
-  const lx = x + dir * (R + 26 * s) + slide, ly = y - 6 * s;
+  const g = labelGeom(b, b.side || "right", b.x, b.y), { s, x, y, R, dir, tw, align } = g;
+  const slide = (1 - vis) * 14 * (dir || 0), slideY = dir ? 0 : (1 - vis) * 10 * (g.side === "below" ? 1 : -1);
+  const lx = g.lx + slide, ly = g.ly + slideY;
   ctx.save();
   ctx.globalAlpha = vis;
   // leader line
   ctx.strokeStyle = rgba(AQUA, .7); ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.moveTo(x + dir * R * 1.05, y); ctx.lineTo(lx - dir * 8 * s, ly + 10 * s); ctx.stroke();
+  ctx.beginPath();
+  if (dir) { ctx.moveTo(x + dir * R * 1.05, y); ctx.lineTo(lx - dir * 8 * s, ly + 10 * s); }
+  else { const sy = g.side === "below" ? 1 : -1; ctx.moveTo(x, y + sy * R * 1.05); ctx.lineTo(x, ly + (sy > 0 ? -30 * s : 34 * s)); }
+  ctx.stroke();
   // soft dark backdrop for legibility
-  ctx.font = `600 ${34 * s}px "Space Grotesk", system-ui, sans-serif`;
-  ctx.letterSpacing = `${(.24 * 34 * s).toFixed(1)}px`;
-  const tw = ctx.measureText(b.tool.name).width, cx = lx + dir * tw / 2, cy = ly + 2 * s;
+  const cx = align === "left" ? lx + tw / 2 : align === "right" ? lx - tw / 2 : lx, cy = ly + 2 * s;
   ctx.save(); ctx.translate(cx, cy); ctx.scale(1, .32);
   const bd = ctx.createRadialGradient(0, 0, 0, 0, 0, tw * .75);
   bd.addColorStop(0, "rgba(4,5,10,0.78)"); bd.addColorStop(.6, "rgba(4,5,10,0.45)"); bd.addColorStop(1, "rgba(4,5,10,0)");
   ctx.fillStyle = bd; ctx.beginPath(); ctx.arc(0, 0, tw * .75, 0, TAU); ctx.fill(); ctx.restore();
-  ctx.textAlign = right ? "left" : "right";
+  ctx.textAlign = align;
   ctx.textBaseline = "alphabetic";
   ctx.letterSpacing = `${(.24 * 34 * s).toFixed(1)}px`;
   ctx.font = `600 ${34 * s}px "Space Grotesk", system-ui, sans-serif`;
@@ -489,10 +536,12 @@ function drawLabel(b) {
   ctx.letterSpacing = `${(.14 * 14 * s).toFixed(1)}px`;
   ctx.font = `400 ${15 * s}px "Space Grotesk", system-ui, sans-serif`;
   ctx.fillStyle = "rgba(200,236,238,0.72)";
-  ctx.fillText(b.tool.sub.toUpperCase(), lx + dir * 2, ly + 26 * s);
+  ctx.fillText(b.tool.sub.toUpperCase(), lx + (dir || 0) * 2, ly + 26 * s);
   // underline that grows in
+  const ux = align === "left" ? lx : align === "right" ? lx : lx - 32 * s * vis;
+  const ud = align === "right" ? -1 : 1;
   ctx.strokeStyle = rgba(CORAL, .85); ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(lx, ly + 10 * s); ctx.lineTo(lx + dir * 64 * s * vis, ly + 10 * s); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ux, ly + 10 * s); ctx.lineTo(ux + ud * 64 * s * vis, ly + 10 * s); ctx.stroke();
   ctx.restore();
 }
 
@@ -522,6 +571,7 @@ function drawChrome(t) {
 
 /* ---------- run ---------- */
 resize();
+document.fonts.ready.then(placeLabels);
 if (CAPTURE) {
   window.__frame = (t) => { frame(t, 1 / 24); return canvas.toDataURL(new URLSearchParams(location.search).has("png") ? "image/png" : "image/jpeg", 0.93); };
   document.fonts.ready.then(() => { window.__ready = true; });

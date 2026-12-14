@@ -1,7 +1,7 @@
 // Right-hand panel: properties of the selection, or defaults for the active tool.
-import { S, emit, commit, selected, objById, pageById, pageIndex, displayRot } from './state.js?v=202612140139';
-import { refreshObjects, fitTextHeight, deleteSelection, duplicateSelection, uniqueFieldName } from './viewer.js?v=202612140139';
-import { icon } from './icons.js?v=202612140139';
+import { S, emit, commit, selected, objById, pageById, pageIndex, displayRot } from './state.js?v=202612150238';
+import { refreshObjects, fitTextHeight, deleteSelection, duplicateSelection, uniqueFieldName } from './viewer.js?v=202612150238';
+import { icon } from './icons.js?v=202612150238';
 
 let panel;
 export const hooks = { replaceImage: null, toast: () => {} };
