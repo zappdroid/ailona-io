@@ -8,8 +8,11 @@ POST /api/pdf/edit-text
       size, color ("#rrggbb"), font ("Helvetica" | "Times" | "Courier"), bold, italic: null = keep original,
       lineHeight }
   The original characters inside each rect are removed from the page content (not covered),
-  then the new text is written at the same baseline, in the PDF's own embedded font when it
-  has every glyph needed, otherwise in the closest standard font.
+  then the new text is written at the same baseline, same size, colour, weight and style:
+    1. in the PDF's own embedded font when it already holds every letter typed (exact match),
+    2. else in the full font of the same family and weight (installed, or fetched from Google Fonts),
+    3. else in the closest free family (Arial -> Liberation Sans, Calibri -> Carlito, Gotham -> Montserrat...).
+  X-LumaPDF-Fallback counts edits that had to use a different family.
   Returns the edited PDF. Nothing is written to disk.
 """
 import io, json, re
@@ -98,66 +101,219 @@ def spans_in(page, r):
     return out
 
 
-# ---------- installed font families (apt: fonts-liberation2 fonts-crosextra-carlito/caladea fonts-dejavu-core) ----------
-STYLE_WORDS = re.compile(r"(bold|italic|oblique|regular|book|roman|medium|semibold|demibold|light|black|heavy|psmt|mt|ps|-|_|,|\s)", re.I)
-ALIASES = {"arial": "liberationsans", "helvetica": "liberationsans", "arimo": "liberationsans", "timesnewroman": "liberationserif",
-           "times": "liberationserif", "tinos": "liberationserif", "couriernew": "liberationmono", "courier": "liberationmono",
-           "cousine": "liberationmono", "calibri": "carlito", "cambria": "caladea", "verdana": "dejavusans", "georgia": "dejavuserif"}
-CLASS_DEFAULT = {"Helvetica": "liberationsans", "Times": "liberationserif", "Courier": "liberationmono"}
+# ---------- full font files: installed, or downloaded from Google Fonts on demand ----------
+# A PDF usually embeds only the letters it uses, so typing a new letter needs the full font.
+STYLE_WORDS = re.compile(r"(thin|hairline|extralight|ultralight|light|regular|normal|book|roman|medium|semibold|demibold|"
+                         r"extrabold|ultrabold|bold|black|heavy|italic|oblique|variable|psmt|mt|ps|std|pro\b|[-_,\s])", re.I)
+WEIGHTS = [("hairline", 100), ("thin", 100), ("extralight", 200), ("ultralight", 200), ("semibold", 600), ("demibold", 600),
+           ("extrabold", 800), ("ultrabold", 800), ("light", 300), ("medium", 500), ("bold", 700), ("black", 900), ("heavy", 900)]
+# fonts that are not free: the closest free family (metric-compatible where one exists)
+ALIASES = {"arial": "Liberation Sans", "helvetica": "Liberation Sans", "helveticaneue": "Liberation Sans", "arimo": "Liberation Sans",
+           "timesnewroman": "Liberation Serif", "times": "Liberation Serif", "tinos": "Liberation Serif",
+           "couriernew": "Liberation Mono", "courier": "Liberation Mono", "cousine": "Liberation Mono",
+           "calibri": "Carlito", "cambria": "Caladea", "georgia": "Gelasio", "verdana": "DejaVu Sans", "tahoma": "DejaVu Sans",
+           "segoeui": "Open Sans", "gotham": "Montserrat", "proximanova": "Montserrat", "avenir": "Nunito Sans", "avenirnext": "Nunito Sans",
+           "futura": "Jost", "gillsans": "Lato", "garamond": "EB Garamond", "adobegaramond": "EB Garamond", "palatino": "Gelasio",
+           "palatinolinotype": "Gelasio", "bookantiqua": "Gelasio", "sfpro": "Inter", "sfprodisplay": "Inter", "sfprotext": "Inter",
+           "trebuchetms": "Fira Sans", "centurygothic": "Questrial", "franklingothic": "Libre Franklin", "myriadpro": "PT Sans",
+           "myriad": "PT Sans", "minionpro": "Crimson Pro", "sourcesanspro": "Source Sans 3", "sourceserifpro": "Source Serif 4"}
+CLASS_DEFAULT = {"Helvetica": "Liberation Sans", "Times": "Liberation Serif", "Courier": "Liberation Mono"}
+FONT_CACHE = "/tmp/lumapdf-fonts"
 
 
 def norm_family(name):
     return STYLE_WORDS.sub("", strip_subset(name).lower())
 
 
+def font_style(name, flags=0):
+    """(weight, italic) from a font name such as ABCDEF+Montserrat-SemiBoldItalic."""
+    n = strip_subset(name).lower().replace(" ", "").replace("-", "").replace("_", "")
+    w = next((v for k, v in WEIGHTS if k in n), 700 if flags & 16 else 400)
+    return w, bool(re.search("italic|oblique", n)) or bool(flags & 2)
+
+
+def display_family(name):
+    """'ABCDEF+OpenSans-SemiBold' -> 'Open Sans' (how Google Fonts names it)."""
+    base = re.split(r"[-,_]", strip_subset(name))[0]
+    base = re.sub(r"(MT|PS|PSMT|Std|Pro)$", "", base) or base
+    return re.sub(r"(?<=[a-z])(?=[A-Z0-9])|(?<=[A-Z])(?=[A-Z][a-z])", " ", base).strip()
+
+
 def build_font_index():
     import glob
     idx = {}
-    for p in glob.glob("/usr/share/fonts/**/*.[ot]tf", recursive=True):
+    for p in glob.glob("/usr/share/fonts/**/*.[ot]tf", recursive=True) + glob.glob(FONT_CACHE + "/*.ttf"):
         try:
             f = fitz.Font(fontfile=p)
         except Exception:
             continue
         fam = norm_family(f.name)
-        if not fam:
+        if not fam or "variable" in p.lower() or "[" in p:
             continue
-        key = (bool(f.is_bold) or "bold" in f.name.lower(), bool(f.is_italic) or bool(re.search("italic|oblique", f.name, re.I)))
-        idx.setdefault(fam, {}).setdefault(key, p)
+        w, it = font_style(f.name + " " + p.rsplit("/", 1)[-1], 16 if f.is_bold else 0)
+        idx.setdefault(fam, {}).setdefault((w, it or bool(f.is_italic)), p)
     return idx
 
 
 FONT_INDEX = build_font_index()
+_GF_MISS = set()
 
 
-def installed_font(span_font, fam_class, bold, italic):
+def google_font(family, weight, italic):
+    """Download one style of a Google Fonts family (cached on disk). Returns a file path or None."""
+    import os, urllib.request, urllib.parse
+    key = (family.lower(), weight, italic)
+    if not family or key in _GF_MISS:
+        return None
+    os.makedirs(FONT_CACHE, exist_ok=True)
+    path = f"{FONT_CACHE}/{re.sub('[^a-z0-9]', '', family.lower())}-{weight}{'i' if italic else ''}.ttf"
+    if os.path.exists(path):
+        return path
+    try:
+        q = urllib.parse.quote(family) + f":ital,wght@{1 if italic else 0},{weight}"
+        css = urllib.request.urlopen(urllib.request.Request(f"https://fonts.googleapis.com/css2?family={q}",
+                                     headers={"User-Agent": "curl/8.5.0"}), timeout=8).read().decode()
+        url = re.search(r"url\((https://fonts\.gstatic\.com/[^)]+\.ttf)\)", css).group(1)
+        data = urllib.request.urlopen(url, timeout=15).read()
+        fitz.Font(fontbuffer=data)                 # must load
+        with open(path, "wb") as fh:
+            fh.write(data)
+        FONT_INDEX.setdefault(norm_family(family), {})[(weight, italic)] = path
+        return path
+    except Exception:
+        _GF_MISS.add(key)
+        return None
+
+
+def pick_style(styles, weight, italic):
+    if not styles:
+        return None
+    best = min(styles, key=lambda k: (k[1] != italic, abs(k[0] - weight)))
+    return styles[best]
+
+
+def font_file(span_font, fam_class, weight, italic):
+    """(path, same_family) for the closest full font to span_font."""
     fam = norm_family(span_font)
-    for cand in (fam, ALIASES.get(fam), CLASS_DEFAULT[fam_class]):
-        styles = FONT_INDEX.get(cand or "")
+    styles = FONT_INDEX.get(fam)
+    if styles and (weight, italic) in styles:
+        return styles[(weight, italic)], True
+    if fam not in ALIASES:
+        p = google_font(display_family(span_font), weight, italic)
+        if p:
+            return p, True
         if styles:
-            p = styles.get((bold, italic)) or styles.get((bold, False)) or styles.get((False, False))
-            if p:
-                return p
-    return None
-
-
-def embedded_font(doc, page, span, cache):
-    """The span's own embedded font as a pymupdf Font, or None."""
-    name = strip_subset(span["font"])
-    for xref, ext, ftype, basefont, *_ in page.get_fonts(full=True):
-        if strip_subset(basefont) != name or not xref:
+            return pick_style(styles, weight, italic), True
+    for cand in (ALIASES.get(fam), CLASS_DEFAULT[fam_class]):
+        if not cand:
             continue
-        if xref in cache:
-            return cache[xref]
-        font = None
+        st = FONT_INDEX.get(norm_family(cand), {})
+        p = st.get((weight, italic)) or google_font(cand, weight, italic) or pick_style(st, weight, italic)
+        if p:
+            return p, cand == ALIASES.get(fam)
+    return None, False
+
+
+# ---------- write with the PDF's own embedded font when it has every letter ----------
+def parse_tounicode(data):
+    """code (bytes) -> unicode string, from a ToUnicode CMap."""
+    out = {}
+    txt = data.decode("latin-1")
+    hx = lambda h: bytes.fromhex(h)
+    def uni(h):
         try:
-            _, fext, _, buf = doc.extract_font(xref)
-            if buf and fext in ("ttf", "otf", "cff", "pfa", "pfb", "cid"):
-                font = (fitz.Font(fontbuffer=buf), buf)
+            return bytes.fromhex(h).decode("utf-16-be")
         except Exception:
-            font = None
-        cache[xref] = font
-        return font
-    return None
+            return None
+    for blk in re.findall(r"beginbfchar(.*?)endbfchar", txt, re.S):
+        for src, dst in re.findall(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>", blk):
+            u = uni(dst)
+            if u:
+                out[hx(src)] = u
+    for blk in re.findall(r"beginbfrange(.*?)endbfrange", txt, re.S):
+        for lo, hi, rest in re.findall(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(\[[^\]]*\]|<[0-9A-Fa-f]+>)", blk):
+            n, a, b = len(lo) // 2, int(lo, 16), int(hi, 16)
+            if b - a > 4096:
+                continue
+            if rest.startswith("["):
+                for i, d in enumerate(re.findall(r"<([0-9A-Fa-f]*)>", rest)):
+                    u = uni(d)
+                    if u:
+                        out[(a + i).to_bytes(n, "big")] = u
+            else:
+                start = bytes.fromhex(rest[1:-1])
+                for i in range(b - a + 1):
+                    d = start[:-2] + (int.from_bytes(start[-2:], "big") + i).to_bytes(2, "big") if len(start) >= 2 else start
+                    try:
+                        out[(a + i).to_bytes(n, "big")] = d.decode("utf-16-be")
+                    except Exception:
+                        pass
+    return out
+
+
+def font_encoder(doc, fxref, cache):
+    """A function text -> raw code bytes for this font, or None when a character is not in it."""
+    if fxref in cache:
+        return cache[fxref]
+    enc = None
+    try:
+        rev, simple_widths = {}, None
+        tu = doc.xref_get_key(fxref, "ToUnicode")
+        subtype = doc.xref_get_key(fxref, "Subtype")[1]
+        if subtype != "/Type0":
+            fc = doc.xref_get_key(fxref, "FirstChar")[1]
+            w = doc.xref_get_key(fxref, "Widths")
+            if fc.isdigit() and w[0] in ("array", "xref"):
+                warr = w[1] if w[0] == "array" else doc.xref_object(int(w[1].split()[0]))
+                nums = [float(x) for x in re.findall(r"-?[\d.]+", warr)]
+                simple_widths = {int(fc) + i: v for i, v in enumerate(nums)}
+        if tu[0] == "xref":
+            for code, u in parse_tounicode(doc.xref_stream(int(tu[1].split()[0]))).items():
+                if subtype != "/Type0" and simple_widths is not None and not simple_widths.get(code[0]):
+                    continue                       # glyph not in the subset
+                rev.setdefault(u, code)
+        elif subtype in ("/TrueType", "/Type1") and simple_widths is not None:
+            e = doc.xref_get_key(fxref, "Encoding")[1]
+            if e in ("/WinAnsiEncoding", "null", "/StandardEncoding"):
+                for c, wv in simple_widths.items():
+                    if wv and 32 <= c < 256:
+                        try:
+                            rev.setdefault(bytes([c]).decode("cp1252"), bytes([c]))
+                        except Exception:
+                            pass
+        if rev:
+            longest = max(len(k) for k in rev)
+            def enc(text, rev=rev, longest=longest):
+                out, i = b"", 0
+                while i < len(text):
+                    for L in range(min(longest, len(text) - i), 0, -1):
+                        code = rev.get(text[i:i + L])
+                        if code is not None:
+                            out += code; i += L; break
+                    else:
+                        return None
+                return out
+    except Exception:
+        enc = None
+    cache[fxref] = enc
+    return enc
+
+
+def span_font_xref(page, span):
+    name = strip_subset(span["font"])
+    return [x[0] for x in page.get_fonts(full=True) if strip_subset(x[3]) == name and x[0]]
+
+
+def add_font_resource(doc, page, fxref, resname):
+    doc.xref_set_key(page.xref, "Resources/Font/" + resname, f"{fxref} 0 R")
+
+
+def append_content(doc, page, data):
+    xref = doc.get_new_xref()
+    doc.update_object(xref, "<<>>")
+    doc.update_stream(xref, data)
+    conts = page.get_contents()
+    doc.xref_set_key(page.xref, "Contents", "[" + " ".join(f"{c} 0 R" for c in conts + [xref]) + "]")
 
 
 @app.post("/api/pdf/edit-text")
@@ -213,53 +369,78 @@ def edit_text():
                     sb = fitz.Rect(s["bbox"]) & r
                     h = sb.height
                     page.add_redact_annot(fitz.Rect(sb.x0, sb.y0 + h * 0.18, sb.x1, sb.y1 - h * 0.18), fill=None, cross_out=False)
-            plans.append((e, s0, r, colors))
+            plans.append((e, s0, r, colors, span_font_xref(page, s0)))   # before redaction drops unused fonts
         page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_PIXELS if scan_pixels else fitz.PDF_REDACT_IMAGE_NONE,
                               graphics=fitz.PDF_REDACT_LINE_ART_NONE, text=fitz.PDF_REDACT_TEXT_REMOVE)
 
-        for k, (e, s0, r, colors) in enumerate(plans):
+        wrapped = False
+        for k, (e, s0, r, colors, fxrefs) in enumerate(plans):
             text = str(e.get("text", ""))
             if not text.strip():
                 continue
             size = float(e["size"]) if e.get("size") else float(s0["size"])
             color = hex_rgb(e["color"]) if e.get("color") else (colors[1] if colors else int_rgb(s0["color"]))
-            orig_bold, orig_italic = bool(s0["flags"] & 16), bool(s0["flags"] & 2)
+            o_weight, orig_italic = font_style(s0["font"], s0["flags"])
+            orig_bold = o_weight >= 600
             bold = orig_bold if e.get("bold") is None else bool(e["bold"])
             italic = orig_italic if e.get("italic") is None else bool(e["italic"])
+            weight = o_weight if bold == orig_bold else (700 if bold else 400)
             fam = e.get("font") or family_of(s0["font"])
             style_changed = e.get("font") is not None or bold != orig_bold or italic != orig_italic or bool(colors)
-            fontname = None
-            if not style_changed:
-                emb = embedded_font(doc, page, s0, fcache)
-                if emb and all(emb[0].has_glyph(ord(c)) for c in text if not c.isspace()):
-                    fontname = f"LP{pno}x{k}"
-                    page.insert_font(fontname=fontname, fontbuffer=emb[1])
-            if not fontname:
-                if not style_changed:
-                    fallback += 1
-                if colors and e.get("font") is None:
-                    fam = "Helvetica"             # OCR text has no real font: use a clean sans
-                path = installed_font(s0["font"] if e.get("font") is None and not colors else (e.get("font") or fam), fam, bold, italic)
-                if path:
-                    try:
-                        fnt = fitz.Font(fontfile=path)
-                        if not all(fnt.has_glyph(ord(c)) for c in text if not c.isspace()):
-                            path = "/usr/share/fonts/truetype/dejavu/DejaVuSans" + ("-Bold" if bold else "") + ".ttf"   # wide Unicode coverage (Arabic etc.)
-                    except Exception:
-                        pass
-                if path:
-                    fontname = f"LF{pno}x{k}"
-                    page.insert_font(fontname=fontname, fontfile=path)
-                else:
-                    fontname = BASE14[(fam, bold, italic)]
             if e.get("baseline"):
                 ox, oy = fitz.Point(float(e["baseline"][0]), float(e["baseline"][1])) * m
             else:
                 ox, oy = s0["origin"]
             lh = size * float(e.get("lineHeight") or 1.2)
+            lines = text.split("\n")
+
+            # 1) the PDF's own embedded font, when it already holds every letter typed
+            done = False
+            if not style_changed and not any(RTL.search(l) for l in lines):
+                for fx in fxrefs:
+                    encode = font_encoder(doc, fx, fcache)
+                    coded = [encode(l) if encode else None for l in lines]
+                    if encode and all(c is not None for c in coded):
+                        res = f"LPE{pno}x{k}"
+                        add_font_resource(doc, page, fx, res)
+                        inv = ~m
+                        ops = [b"q BT", f"/{res} {size:.3f} Tf {color[0]:.4f} {color[1]:.4f} {color[2]:.4f} rg".encode()]
+                        for i, c in enumerate(coded):
+                            if not c:
+                                continue
+                            pt = fitz.Point(ox, oy + i * lh) * inv
+                            ops.append(f"1 0 0 1 {pt.x:.3f} {pt.y:.3f} Tm <{c.hex()}> Tj".encode())
+                        ops.append(b"ET Q")
+                        if not wrapped:
+                            page.wrap_contents(); wrapped = True
+                        append_content(doc, page, b"\n".join(ops))
+                        done = True
+                        break
+            if done:
+                continue
+
+            # 2) the full font of the same family and weight (installed, or from Google Fonts), else the closest match
+            if colors and e.get("font") is None:
+                fam = "Helvetica"                 # OCR text has no real font: use a clean sans
+            want = s0["font"] if e.get("font") is None and not colors else (e.get("font") or fam)
+            path, same = font_file(want, fam, weight, italic)
+            if path:
+                try:
+                    fnt = fitz.Font(fontfile=path)
+                    if not all(fnt.has_glyph(ord(c)) for c in text if not c.isspace()):
+                        path, same = "/usr/share/fonts/truetype/dejavu/DejaVuSans" + ("-Bold" if bold else "") + ".ttf", False
+                except Exception:
+                    pass
+            if not style_changed and not same:
+                fallback += 1
+            if path:
+                fontname = f"LF{pno}x{k}"
+                page.insert_font(fontname=fontname, fontfile=path)
+            else:
+                fontname = BASE14[(fam, bold, italic)]
             right = r.x1 + (ox - s0["origin"][0])          # right edge, for right-to-left lines
             css_color = "#%02x%02x%02x" % tuple(int(round(v * 255)) for v in color)
-            for i, line in enumerate(text.split("\n")):
+            for i, line in enumerate(lines):
                 if not line:
                     continue
                 y = oy + i * lh
