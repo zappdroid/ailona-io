@@ -4,11 +4,11 @@
 import {
   PDFDocument, PDFPage, StandardFonts, rgb, degrees, BlendMode, LineCapStyle,
   PDFName, PDFString, PDFHexString, PDFTextField, PDFCheckBox, PDFRadioGroup, PDFDropdown, PDFOptionList,
-} from '../vendor/pdf-lib.esm.min.js?v=202612151926';
-import { zipSync } from '../vendor/fflate.js?v=202612151926';
-import { S, displayRot, resolveText, pageById } from './state.js?v=202612151926';
-import { openPdfProxy, pdfjsLib } from './load.js?v=202612151926';
-import { TEXT_PAD, FONT_METRICS, arrowHead } from './viewer.js?v=202612151926';
+} from '../vendor/pdf-lib.esm.min.js?v=202612161901';
+import { zipSync } from '../vendor/fflate.js?v=202612161901';
+import { S, displayRot, resolveText, pageById } from './state.js?v=202612161901';
+import { openPdfProxy, pdfjsLib } from './load.js?v=202612161901';
+import { TEXT_PAD, FONT_METRICS, arrowHead } from './viewer.js?v=202612161901';
 
 const hex = h => {
   if (!h) return undefined;
@@ -47,6 +47,25 @@ export async function ocrPdf(bytes, pages, language) {
   }
   const done = (r.headers.get('X-LumaPDF-OCR-Pages') || '').split(',').filter(Boolean).map(Number);
   return { bytes: new Uint8Array(await r.arrayBuffer()), pages: done };
+}
+// Ask the server to shrink a PDF. opts = { level: 'basic' | 'recommended' | 'strong' } or { target: bytes }.
+// Returns { bytes, info } where info = { dpi, quality, images, kept_original, fits }.
+const COMPRESS_API = '/api/pdf/compress';
+export async function compressPdf(bytes, opts) {
+  const fd = new FormData();
+  fd.append('file', new Blob([bytes], { type: 'application/pdf' }), 'document.pdf');
+  if (opts.target) fd.append('target', String(Math.round(opts.target))); else fd.append('level', opts.level || 'recommended');
+  let r;
+  try { r = await fetch(COMPRESS_API, { method: 'POST', body: fd }); }
+  catch { throw new Error('The compression server could not be reached. Check your connection and try again.'); }
+  if (!r.ok || !/pdf/.test(r.headers.get('content-type') || '')) {
+    let msg = r.status === 413 ? 'That PDF is over 60 MB, the most the server accepts.' : 'Compression failed (' + r.status + ').';
+    try { msg = (await r.json()).error || msg; } catch {}
+    throw new Error(msg);
+  }
+  let info = {};
+  try { info = JSON.parse(r.headers.get('X-LumaPDF-Compress') || '{}'); } catch {}
+  return { bytes: new Uint8Array(await r.arrayBuffer()), info };
 }
 function collectTextEdits() {
   const groups = new Map();

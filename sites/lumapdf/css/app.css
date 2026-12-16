@@ -405,3 +405,12 @@ body.no-side .side, body.no-props .props { display: none; }
 .menu .tcard.sm .ti { width: 32px; height: 32px; border-radius: 9px; margin-bottom: 4px; }
 .menu .tcard.sm b { font-size: 13.5px; }
 .menu .tcard.sm span:not(.ti) { font-size: 12px; opacity: .7; line-height: 1.4; }
+
+/* compress result */
+.modal .csize { display: flex; align-items: center; gap: 14px; margin: 10px 0 14px; }
+.modal .csize > div { flex: 1; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line2); background: var(--panel2); }
+.modal .csize small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+.modal .csize b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.modal .csize .after { border-color: var(--accent); background: var(--active); }
+.modal .csize .after b { color: var(--accent); }
+.modal .csize .carr { color: var(--muted); font-size: 20px; }

@@ -1,7 +1,7 @@
 // Modal dialogs and pop-up menus.
-import { S, uid, commit, displayRot } from './state.js?v=202612151926';
-import { refreshObjects, FONT_CSS, TEXT_PAD, fitAllText } from './viewer.js?v=202612151926';
-import { hydrateIcons } from './icons.js?v=202612151926';
+import { S, uid, commit, displayRot } from './state.js?v=202612161901';
+import { refreshObjects, FONT_CSS, TEXT_PAD, fitAllText } from './viewer.js?v=202612161901';
+import { hydrateIcons } from './icons.js?v=202612161901';
 
 const wrap = () => document.getElementById('modalWrap');
 const box = () => document.getElementById('modal');
@@ -428,4 +428,43 @@ export function blankSizeDialog() {
     <label class="f">Size<select id="bs" autofocus><option value="same">Same as current page</option><option value="a4">A4 portrait</option><option value="a4l">A4 landscape</option><option value="letter">US Letter portrait</option><option value="letterl">US Letter landscape</option></select></label>
     <div class="actions"><button class="ghost" data-res="cancel">Cancel</button><button class="primary" data-res="ok">Insert</button></div>`,
   { onSubmit: m => m.querySelector('#bs').value });
+}
+
+// ---------- Compress ----------
+export const fmtSize = b => b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+export function compressDialog(size) {
+  const opt = (v, t, d, on) => `<label><input type="radio" name="cl" value="${v}" ${on ? 'checked' : ''}><span><b>${t}</b><small>${d}</small></span></label>`;
+  const sugg = Math.max(100, Math.round(size / 1024 / 20 / 50) * 50);
+  return modal(`<h2>Compress PDF</h2><p class="lead">Photos are resampled to what the page really needs and re-encoded; text, vector graphics and links stay sharp and untouched. Your file is ${fmtSize(size)}.</p>
+    <div class="radios" data-noenter>
+      ${opt('strong', 'Strong', 'Smallest file. Looks the same on screens, phones and office prints. Best for email and WhatsApp.', true)}
+      ${opt('recommended', 'Recommended', 'Very small, with a little more detail when you zoom in a lot.')}
+      ${opt('basic', 'Basic', 'Gentle. Keeps near-print photo quality.')}
+      ${opt('target', 'Exact size', 'Gets as close to a size limit as possible (for portals with an upload cap).')}
+    </div>
+    <div class="grid2" id="clT" hidden><label class="f">Maximum size<input type="number" id="clN" min="20" step="any" value="${sugg}"></label>
+    <label class="f">Unit<select id="clU"><option value="1024">KB</option><option value="1048576">MB</option></select></label></div>
+    <div class="err" id="clErr"></div>
+    <div class="actions"><button class="ghost" data-res="cancel">Cancel</button><button class="primary" data-res="ok" autofocus>Compress</button></div>`, {
+    onOpen(m) { m.querySelector('.radios').onchange = () => { m.querySelector('#clT').hidden = m.querySelector('[name=cl]:checked').value !== 'target'; }; },
+    onSubmit(m) {
+      const v = m.querySelector('[name=cl]:checked').value;
+      if (v !== 'target') return { level: v };
+      const t = parseFloat(m.querySelector('#clN').value) * +m.querySelector('#clU').value;
+      if (!(t >= 20 * 1024)) { m.querySelector('#clErr').textContent = 'Enter a size of at least 20 KB.'; return false; }
+      return { target: t };
+    },
+  });
+}
+export function compressResultDialog(before, after, info, target) {
+  const pct = Math.round(100 - 100 * after / before);
+  const lead = info.kept_original
+    ? 'This PDF is already as lean as it gets without visibly hurting quality (it has no large photos to shrink), so the original is kept.'
+    : target && !info.fits
+      ? `This is the smallest it can get while staying readable. It is still above ${fmtSize(target)}, because most of the file is text, fonts or vector graphics rather than photos.`
+      : `${pct}% smaller. Photos were resampled to ${info.dpi} dpi on the page; text stays fully sharp, selectable and searchable.`;
+  return modal(`<h2>${info.kept_original ? 'Nothing to shrink' : 'Compressed'}</h2>
+    <div class="csize"><div><small>Before</small><b>${fmtSize(before)}</b></div><span class="carr">→</span><div class="after"><small>After</small><b>${fmtSize(after)}</b></div></div>
+    <p class="lead">${lead}</p>
+    <div class="actions"><button class="ghost" data-res="cancel">Close</button>${info.kept_original ? '' : '<button class="primary" data-res="ok" autofocus><span data-icon="download" data-size="16"></span> Download</button>'}</div>`);
 }

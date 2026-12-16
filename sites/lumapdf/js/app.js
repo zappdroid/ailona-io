@@ -1,12 +1,12 @@
 // LumaPDF — app shell: home screen, toolbar, page sidebar, menus, shortcuts and file I/O.
-import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612151926';
-import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612151926';
-import * as V from './viewer.js?v=202612151926';
-import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612151926';
-import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf } from './export.js?v=202612151926';
-import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog } from './dialogs.js?v=202612151926';
-import { saveSession, loadSession, clearSession } from './session.js?v=202612151926';
-import { icon, hydrateIcons } from './icons.js?v=202612151926';
+import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612161901';
+import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612161901';
+import * as V from './viewer.js?v=202612161901';
+import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612161901';
+import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf, compressPdf } from './export.js?v=202612161901';
+import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog, compressDialog, compressResultDialog } from './dialogs.js?v=202612161901';
+import { saveSession, loadSession, clearSession } from './session.js?v=202612161901';
+import { icon, hydrateIcons } from './icons.js?v=202612161901';
 
 const $ = s => document.querySelector(s);
 const body = document.body;
@@ -35,6 +35,7 @@ const HOME_TOOLS = [
   { icon: 'text', t: 'Edit PDF', d: 'Change the original text, add text, images, shapes and whiteout.', go: 'open', tab: 'edit' },
   { icon: 'signature', t: 'Fill & sign', d: 'Fill in form fields and place your signature.', go: 'open', tab: 'edit', tool: 'signature' },
   { icon: 'merge', t: 'Merge PDF', d: 'Combine several PDFs and images into one file.', go: 'open', tab: 'pages', multi: true },
+  { icon: 'compress', t: 'Compress PDF', d: 'Make a PDF up to 95% smaller without visible quality loss.', go: 'open', tab: 'document', after: 'compress' },
   { icon: 'split', t: 'Split PDF', d: 'Break a PDF into parts by range or every N pages.', go: 'open', tab: 'pages', after: 'split' },
   { icon: 'highlight', t: 'Annotate', d: 'Highlight, underline, strike out and add sticky notes.', go: 'open', tab: 'annotate' },
   { icon: 'form', t: 'Create form', d: 'Build fillable fields: text, checkboxes, dropdowns, buttons.', go: 'open', tab: 'forms' },
@@ -202,7 +203,7 @@ const TABS = {
   annotate: { label: 'Annotate', items: [T('select', 'Select', 'select', 'V'), T('textsel', 'Select text', 'textsel'), '|', T('highlight', 'Highlight', 'highlight', 'H'), T('underline', 'Underline', 'underline', 'U'), T('strike', 'Strikeout', 'strike', 'X'), T('note', 'Sticky note', 'note', 'N'), '|', T('pen', 'Draw', 'pen', 'P'), T('rect', 'Box', 'rect', 'R'), T('ellipse', 'Circle', 'ellipse', 'O'), T('arrow', 'Arrow', 'arrow', 'A'), T('text', 'Text', 'text', 'T')] },
   forms: { label: 'Forms', items: [T('select', 'Select', 'select', 'V'), '|', T('ftext', 'Text field', 'ftext'), T('fcheck', 'Checkbox', 'fcheck'), T('fradio', 'Radio', 'fradio'), T('fdrop', 'Dropdown', 'fdrop'), T('flist', 'List box', 'flist'), T('fsubmit', 'Submit', 'fsubmit'), T('freset', 'Reset', 'freset'), '|', A('download-flat', 'Flatten & save', 'download')] },
   pages: { label: 'Pages', items: [A('pg-blank', 'Blank page', 'pageplus'), A('pg-insert', 'Insert file', 'filein'), '|', A('pg-rotl', 'Rotate left', 'rotl'), A('pg-rotr', 'Rotate right', 'rotr'), A('pg-up', 'Move up', 'up'), A('pg-down', 'Move down', 'down'), A('pg-dup', 'Duplicate', 'copy'), A('pg-delete', 'Delete', 'trash'), '|', A('pg-extract', 'Extract', 'extract'), A('split', 'Split', 'split')] },
-  document: { label: 'Document', items: [A('watermark', 'Watermark', 'watermark'), A('pagenums', 'Page numbers', 'hash'), T('redact', 'Redact', 'redact', 'D'), '|', A('pg-insert', 'Merge file', 'merge'), A('split', 'Split', 'split'), '|', A('ocr', 'Recognize text', 'scan'), A('images', 'To images', 'img2'), A('text', 'To text', 'textfile'), A('info', 'Properties', 'info')] },
+  document: { label: 'Document', items: [A('watermark', 'Watermark', 'watermark'), A('pagenums', 'Page numbers', 'hash'), T('redact', 'Redact', 'redact', 'D'), '|', A('pg-insert', 'Merge file', 'merge'), A('split', 'Split', 'split'), A('compress', 'Compress', 'compress'), '|', A('ocr', 'Recognize text', 'scan'), A('images', 'To images', 'img2'), A('text', 'To text', 'textfile'), A('info', 'Properties', 'info')] },
 };
 const KEY_TOOLS = {};
 Object.values(TABS).forEach(t => t.items.forEach(it => { if (it.key) KEY_TOOLS[it.key.toLowerCase()] = it.id; }));
@@ -454,6 +455,15 @@ async function doSplit() {
   else saveBlob(zip(parts.map((b, i) => ({ name: safeName('.pdf', ` part ${i + 1} (pages ${label(groups[i])})`), bytes: b }))), safeName('.zip', ' split'), 'application/zip');
   toast(`Saved ${parts.length} PDF${parts.length === 1 ? '' : 's'}.`);
 }
+async function doCompress() {
+  const bytes = await build(); if (!bytes) return;
+  const o = await compressDialog(bytes.length); if (!o) return;
+  let res;
+  try { res = await busy('Compressing…', () => compressPdf(bytes, o)); }
+  catch (e) { toast(e.message || 'Compression failed. Try again in a moment.', 6000); return; }
+  const ok = await compressResultDialog(bytes.length, res.bytes.length, res.info, o.target);
+  if (ok) { saveBlob(res.bytes, safeName('.pdf', ' (compressed)'), 'application/pdf'); toast('Downloaded.'); }
+}
 const label = g => g.length === 1 ? `${g[0] + 1}` : `${g[0] + 1}-${g[g.length - 1] + 1}`;
 async function extractPages() {
   const list = targetPages(); const idx = list.map(p => pageIndex(p.id)).sort((a, b) => a - b);
@@ -611,6 +621,7 @@ async function runAction(act, el) {
     case 'dlmenu': menu(el, [
       { label: 'Download PDF', icon: 'download', hint: 'Ctrl+S', run: () => download() },
       { label: 'Download with forms flattened', icon: 'form', run: () => download({ flattenForms: true }) },
+      { label: 'Download compressed…', icon: 'compress', run: doCompress },
       '-',
       { label: 'Pages as images…', icon: 'img2', run: toImages },
       { label: 'Text only (.txt)', icon: 'textfile', run: toText },
@@ -637,6 +648,7 @@ async function runAction(act, el) {
     case 'images': toImages(); break;
     case 'text': toText(); break;
     case 'ocr': offerOcr(false); break;
+    case 'compress': doCompress(); break;
     case 'info': setTool('select'); V.select([]); body.classList.remove('no-props'); body.classList.add('show-props'); forcePropsRender(); break;
   }
 }

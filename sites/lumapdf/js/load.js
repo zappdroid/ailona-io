@@ -1,7 +1,7 @@
 // Opening files: PDFs (pdf.js for rendering, pdf-lib for form fields) and images.
-import * as pdfjsLib from '../vendor/pdf.min.js?v=202612151926';
-import { PDFDocument, PDFTextField, PDFCheckBox, PDFRadioGroup, PDFDropdown, PDFOptionList } from '../vendor/pdf-lib.esm.min.js?v=202612151926';
-import { S, uid, addAsset } from './state.js?v=202612151926';
+import * as pdfjsLib from '../vendor/pdf.min.js?v=202612161901';
+import { PDFDocument, PDFTextField, PDFCheckBox, PDFRadioGroup, PDFDropdown, PDFOptionList } from '../vendor/pdf-lib.esm.min.js?v=202612161901';
+import { S, uid, addAsset } from './state.js?v=202612161901';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdf.worker.min.js', import.meta.url).href;
 export { pdfjsLib };

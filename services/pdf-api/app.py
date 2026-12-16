@@ -14,6 +14,9 @@ POST /api/pdf/edit-text
     3. else in the closest free family (Arial -> Liberation Sans, Calibri -> Carlito, Gotham -> Montserrat...).
   X-LumaPDF-Fallback counts edits that had to use a different family.
   Returns the edited PDF. Nothing is written to disk.
+
+POST /api/pdf/ocr       give scanned pages a real text layer
+POST /api/pdf/compress  shrink photos to the dpi they are drawn at (see compress.py)
 """
 import io, json, re
 import pymupdf as fitz
@@ -35,7 +38,7 @@ BASE14 = {
 def cors(resp):
     resp.headers["Access-Control-Allow-Origin"] = "*"
     resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
-    resp.headers["Access-Control-Expose-Headers"] = "X-LumaPDF-Fallback, X-LumaPDF-Missed, X-LumaPDF-OCR-Pages"
+    resp.headers["Access-Control-Expose-Headers"] = "X-LumaPDF-Fallback, X-LumaPDF-Missed, X-LumaPDF-OCR-Pages, X-LumaPDF-Compress"
     resp.headers["Cache-Control"] = "no-store"
     return resp
 
@@ -554,6 +557,43 @@ def ocr():
     doc.close()
     resp = send_file(out, mimetype="application/pdf", download_name="ocr.pdf")
     resp.headers["X-LumaPDF-OCR-Pages"] = ",".join(map(str, done))
+    return resp
+
+
+# ---------- Compress ----------
+@app.post("/api/pdf/compress")
+def compress():
+    """multipart: file = PDF, level = basic | recommended | strong, target = wanted size in bytes (optional).
+    Returns the smaller PDF. X-LumaPDF-Compress = JSON {dpi, quality, images, kept_original, fits}."""
+    try:
+        from compress import compress_pdf
+    except ImportError:          # new packages land when the pdfapi container restarts
+        return jsonify(error="Compression is still being set up on the server. Try again in a few minutes."), 503
+    f = request.files.get("file")
+    if not f:
+        return jsonify(error="No PDF sent."), 400
+    level = request.form.get("level", "recommended")
+    target = request.form.get("target")
+    try:
+        target = int(target) if target else None
+    except ValueError:
+        return jsonify(error="Bad target size."), 400
+    if target is not None and target < 20 * 1024:
+        return jsonify(error="Target size must be at least 20 KB."), 400
+    src = f.read()
+    try:
+        data, info = compress_pdf(src, fitz, level, target)
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+    except Exception:
+        try:
+            fitz.open(stream=src, filetype="pdf")
+        except Exception:
+            return jsonify(error="That file is not a readable PDF."), 400
+        app.logger.exception("compress failed")
+        return jsonify(error="This PDF could not be compressed."), 500
+    resp = send_file(io.BytesIO(data), mimetype="application/pdf", download_name="compressed.pdf")
+    resp.headers["X-LumaPDF-Compress"] = json.dumps(info)
     return resp
 
 
