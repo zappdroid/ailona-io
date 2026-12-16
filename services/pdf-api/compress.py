@@ -187,3 +187,16 @@ def compress_pdf(src, fitz, level="recommended", target=None):
     if len(data) >= len(src):
         data, kept = src, True
     return data, dict(dpi=dpi, quality=q, images=len(images), kept_original=kept, fits=(not target or len(data) <= target))
+
+
+def estimate_levels(src, fitz):
+    """Real output size for every level, decoding the images only once. {level: bytes}."""
+    doc = fitz.open(stream=src, filetype="pdf")
+    if doc.needs_pass:
+        raise ValueError("This PDF is password-protected.")
+    images = _load_images(doc, fitz)
+    doc.close()
+    out = {}
+    for name, (dpi, q) in LEVELS.items():
+        out[name] = min(len(src), len(_rewrite(src, images, dpi, q, fitz)))
+    return out

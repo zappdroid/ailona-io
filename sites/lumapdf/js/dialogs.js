@@ -1,7 +1,7 @@
 // Modal dialogs and pop-up menus.
-import { S, uid, commit, displayRot } from './state.js?v=202612161915';
-import { refreshObjects, FONT_CSS, TEXT_PAD, fitAllText } from './viewer.js?v=202612161915';
-import { hydrateIcons } from './icons.js?v=202612161915';
+import { S, uid, commit, displayRot } from './state.js?v=202612161918';
+import { refreshObjects, FONT_CSS, TEXT_PAD, fitAllText } from './viewer.js?v=202612161918';
+import { hydrateIcons } from './icons.js?v=202612161918';
 
 const wrap = () => document.getElementById('modalWrap');
 const box = () => document.getElementById('modal');
@@ -432,13 +432,14 @@ export function blankSizeDialog() {
 
 // ---------- Compress ----------
 export const fmtSize = b => b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
-export function compressDialog(size) {
-  const opt = (v, t, d, on) => `<label><input type="radio" name="cl" value="${v}" ${on ? 'checked' : ''}><span><b>${t}</b><small>${d}</small></span></label>`;
+export function compressDialog(size, estimate) {
+  const est = v => v === 'target' ? '' : `<em class="est" data-est="${v}"><i class="spin sm"></i></em>`;
+  const opt = (v, t, d, on) => `<label><input type="radio" name="cl" value="${v}" ${on ? 'checked' : ''}><span class="grow"><b>${t}</b><small>${d}</small></span>${est(v)}</label>`;
   const sugg = Math.max(100, Math.round(size / 1024 / 20 / 50) * 50);
   return modal(`<h2>Compress PDF</h2><p class="lead">Photos are resampled to what the page really needs and re-encoded; text, vector graphics and links stay sharp and untouched. Your file is ${fmtSize(size)}.</p>
     <div class="radios" data-noenter>
-      ${opt('strong', 'Strong', 'Smallest file. Looks the same on screens, phones and office prints. Best for email and WhatsApp.', true)}
-      ${opt('recommended', 'Recommended', 'Very small, with a little more detail when you zoom in a lot.')}
+      ${opt('recommended', 'Recommended', 'Very small file, sharp on screens, phones and office prints.', true)}
+      ${opt('strong', 'Strong', 'Smallest file. Slightly softer photos when you zoom in a lot. Best for email and WhatsApp.')}
       ${opt('basic', 'Basic', 'Gentle. Keeps near-print photo quality.')}
       ${opt('target', 'Exact size', 'Gets as close to a size limit as possible (for portals with an upload cap).')}
     </div>
@@ -446,7 +447,17 @@ export function compressDialog(size) {
     <label class="f">Unit<select id="clU"><option value="1024">KB</option><option value="1048576">MB</option></select></label></div>
     <div class="err" id="clErr"></div>
     <div class="actions"><button class="ghost" data-res="cancel">Cancel</button><button class="primary" data-res="ok" autofocus>Compress</button></div>`, {
-    onOpen(m) { m.querySelector('.radios').onchange = () => { m.querySelector('#clT').hidden = m.querySelector('[name=cl]:checked').value !== 'target'; }; },
+    onOpen(m) {
+      estimate?.then(r => {
+        m.querySelectorAll('[data-est]').forEach(el => {
+          const after = r?.levels?.[el.dataset.est];
+          if (after == null) { el.innerHTML = '<small>—</small>'; return; }
+          const pct = Math.round(100 - 100 * after / size);
+          el.innerHTML = pct < 1 ? '<b class="none">No gain</b><small>already compact</small>'
+            : `<b>−${pct}%</b><small>${fmtSize(size)} → ${fmtSize(after)}</small><small>≈ ${fmtSize(after / size * 1048576)} per 1 MB</small>`;
+        });
+      });
+      m.querySelector('.radios').onchange = () => { m.querySelector('#clT').hidden = m.querySelector('[name=cl]:checked').value !== 'target'; }; },
     onSubmit(m) {
       const v = m.querySelector('[name=cl]:checked').value;
       if (v !== 'target') return { level: v };

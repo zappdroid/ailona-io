@@ -1,12 +1,12 @@
 // LumaPDF — app shell: home screen, toolbar, page sidebar, menus, shortcuts and file I/O.
-import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, docSnap, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612161915';
-import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612161915';
-import * as V from './viewer.js?v=202612161915';
-import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612161915';
-import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf, compressPdf } from './export.js?v=202612161915';
-import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog, compressDialog, compressResultDialog } from './dialogs.js?v=202612161915';
-import { saveSession, loadSession, clearSession } from './session.js?v=202612161915';
-import { icon, hydrateIcons } from './icons.js?v=202612161915';
+import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, docSnap, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612161918';
+import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612161918';
+import * as V from './viewer.js?v=202612161918';
+import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612161918';
+import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf, compressPdf, estimateCompress } from './export.js?v=202612161918';
+import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog, compressDialog, compressResultDialog } from './dialogs.js?v=202612161918';
+import { saveSession, loadSession, clearSession } from './session.js?v=202612161918';
+import { icon, hydrateIcons } from './icons.js?v=202612161918';
 
 const $ = s => document.querySelector(s);
 const body = document.body;
@@ -468,7 +468,7 @@ async function doSplit() {
 }
 async function doCompress() {
   const bytes = await build(); if (!bytes) return;
-  const o = await compressDialog(bytes.length); if (!o) return;
+  const o = await compressDialog(bytes.length, estimateCompress(bytes)); if (!o) return;
   let res;
   try { res = await busy('Compressing…', () => compressPdf(bytes, o)); }
   catch (e) { toast(e.message || 'Compression failed. Try again in a moment.', 6000); return; }

@@ -4,11 +4,11 @@
 import {
   PDFDocument, PDFPage, StandardFonts, rgb, degrees, BlendMode, LineCapStyle,
   PDFName, PDFString, PDFHexString, PDFTextField, PDFCheckBox, PDFRadioGroup, PDFDropdown, PDFOptionList,
-} from '../vendor/pdf-lib.esm.min.js?v=202612161915';
-import { zipSync } from '../vendor/fflate.js?v=202612161915';
-import { S, displayRot, resolveText, pageById } from './state.js?v=202612161915';
-import { openPdfProxy, pdfjsLib } from './load.js?v=202612161915';
-import { TEXT_PAD, FONT_METRICS, arrowHead } from './viewer.js?v=202612161915';
+} from '../vendor/pdf-lib.esm.min.js?v=202612161918';
+import { zipSync } from '../vendor/fflate.js?v=202612161918';
+import { S, displayRot, resolveText, pageById } from './state.js?v=202612161918';
+import { openPdfProxy, pdfjsLib } from './load.js?v=202612161918';
+import { TEXT_PAD, FONT_METRICS, arrowHead } from './viewer.js?v=202612161918';
 
 const hex = h => {
   if (!h) return undefined;
@@ -66,6 +66,15 @@ export async function compressPdf(bytes, opts) {
   let info = {};
   try { info = JSON.parse(r.headers.get('X-LumaPDF-Compress') || '{}'); } catch {}
   return { bytes: new Uint8Array(await r.arrayBuffer()), info };
+}
+// Real output size of each level for this file: { size, levels: { basic, recommended, strong } } or null.
+export async function estimateCompress(bytes) {
+  try {
+    const fd = new FormData();
+    fd.append('file', new Blob([bytes], { type: 'application/pdf' }), 'document.pdf');
+    const r = await fetch(COMPRESS_API + '/estimate', { method: 'POST', body: fd });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
 }
 function collectTextEdits() {
   const groups = new Map();

@@ -597,6 +597,27 @@ def compress():
     return resp
 
 
+@app.post("/api/pdf/compress/estimate")
+def compress_estimate():
+    """multipart: file = PDF. Returns JSON {size, levels: {basic, recommended, strong}} with real output sizes."""
+    try:
+        from compress import estimate_levels
+    except ImportError:
+        return jsonify(error="Compression is still being set up on the server."), 503
+    f = request.files.get("file")
+    if not f:
+        return jsonify(error="No PDF sent."), 400
+    src = f.read()
+    try:
+        levels = estimate_levels(src, fitz)
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+    except Exception:
+        app.logger.exception("estimate failed")
+        return jsonify(error="Could not estimate."), 500
+    return jsonify(size=len(src), levels=levels)
+
+
 @app.errorhandler(413)
 def too_big(_):
     return jsonify(error="That PDF is over 60 MB."), 413

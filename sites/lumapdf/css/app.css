@@ -414,3 +414,11 @@ body.no-side .side, body.no-props .props { display: none; }
 .modal .csize .after { border-color: var(--accent); background: var(--active); }
 .modal .csize .after b { color: var(--accent); }
 .modal .csize .carr { color: var(--muted); font-size: 20px; }
+
+/* compress estimates on each option */
+.modal .radios .grow { flex: 1; min-width: 0; }
+.modal .radios .est { font-style: normal; text-align: right; display: flex; flex-direction: column; align-items: flex-end; min-width: 108px; white-space: nowrap; }
+.modal .radios .est b { font-size: 17px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.modal .radios .est b.none { font-size: 13px; color: var(--muted); }
+.modal .radios .est small { font-variant-numeric: tabular-nums; }
+.modal .spin.sm { display: inline-block; width: 16px; height: 16px; border-width: 2px; margin-top: 4px; }
