@@ -1,14 +1,15 @@
 // LumaPDF — app shell: home screen, toolbar, page sidebar, menus, shortcuts and file I/O.
-import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, docSnap, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612161918';
-import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612161918';
-import * as V from './viewer.js?v=202612161918';
-import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612161918';
-import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf, compressPdf, estimateCompress } from './export.js?v=202612161918';
-import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog, compressDialog, compressResultDialog } from './dialogs.js?v=202612161918';
-import { saveSession, loadSession, clearSession } from './session.js?v=202612161918';
-import { icon, hydrateIcons } from './icons.js?v=202612161918';
+import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, docSnap, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612161923';
+import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612161923';
+import * as V from './viewer.js?v=202612161923';
+import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612161923';
+import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf, compressPdf, estimateCompress } from './export.js?v=202612161923';
+import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog, compressDialog, compressResultDialog } from './dialogs.js?v=202612161923';
+import { saveSession, loadSession, clearSession } from './session.js?v=202612161923';
+import { icon, hydrateIcons } from './icons.js?v=202612161923';
 
 const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const body = document.body;
 loadHooks.askPassword = askPassword;
 
@@ -78,6 +79,21 @@ function toolsMenu(anchor) {
   setTimeout(() => { document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', key, true); });
   m.onclick = e => { const b = e.target.closest('[data-ht]'); if (!b) return; close(); runTool(HOME_TOOLS[+b.dataset.ht]); };
 }
+// "What do you want to do?" after a file is dropped on the home screen with no tool chosen
+async function pickTool(files) {
+  const allImages = files.every(f => f.type.startsWith('image/'));
+  const list = HOME_TOOLS.filter(t => t.go === 'open' || (t.go === 'images' && allImages));
+  const name = files.length > 1 ? `${files.length} files` : files[0].name;
+  const n = S.doc.pages.length;
+  const i = await modal(`<h2>What do you want to do?</h2><p class="lead">${esc(name)} · ${n} page${n === 1 ? '' : 's'}</p>
+    <div class="picklist" data-noenter>${list.map((t, k) => `<button class="pick" data-pk="${k}"><span class="ti">${icon(t.icon, 18)}</span><span class="tx"><b>${t.t}</b><small>${t.d}</small></span></button>`).join('')}</div>
+    <div class="actions"><button class="ghost" data-res="cancel">Cancel</button></div>`, {
+    onOpen(m, close) { m.classList.add('wide'); m.querySelector('.picklist').onclick = e => { const b = e.target.closest('[data-pk]'); if (b) close(+b.dataset.pk); }; setTimeout(() => m.querySelector('.pick')?.focus(), 40); },
+  });
+  document.getElementById('modal').classList.remove('wide');
+  const t = i == null ? null : list[i];
+  return t && t.go === 'images' ? { ...t, tab: 'edit' } : t;
+}
 async function runTool(t) {
   if (t.go === 'blank' || t.go === 'images') {
     const ok = await confirmBox(t.t, `This closes "${S.name}" and starts a new document. Download it first if you want to keep your changes.`, t.go === 'blank' ? 'New blank PDF' : 'Choose images');
@@ -113,7 +129,7 @@ function resetDoc() {
 async function openFiles(files) {
   files = [...files].filter(acceptsFile);
   if (!files.length) { toast('Choose PDF or image files.'); return; }
-  const intent = pendingIntent; pendingIntent = null;
+  let intent = pendingIntent; pendingIntent = null;
   resetDoc();
   try {
     await busy(files.length > 1 ? `Opening ${files.length} files…` : 'Opening…', async prog => {
@@ -126,7 +142,12 @@ async function openFiles(files) {
     resetDoc(); return;
   }
   if (!S.doc.pages.length) { toast('That file has no pages.'); return; }
+  if (!intent) {                         // dropped or picked without a tool: ask what to do
+    intent = await pickTool(files);
+    if (!intent) { resetDoc(); return; }
+  }
   enterEditor(intent);
+  if (intent.multi && files.length === 1) setTimeout(() => runAction('pg-insert'), 400);
   const enc = [...S.sources.values()].some(s => s.encrypted);
   if (enc) toast('This PDF is password-protected: you can view it, but saving changes needs the protection removed first.', 6000);
   else if (files.length > 1) toast(`Merged ${files.length} files into ${S.doc.pages.length} pages.`);
