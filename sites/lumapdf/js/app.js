@@ -1,12 +1,12 @@
 // LumaPDF — app shell: home screen, toolbar, page sidebar, menus, shortcuts and file I/O.
-import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612161901';
-import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612161901';
-import * as V from './viewer.js?v=202612161901';
-import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612161901';
-import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf, compressPdf } from './export.js?v=202612161901';
-import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog, compressDialog, compressResultDialog } from './dialogs.js?v=202612161901';
-import { saveSession, loadSession, clearSession } from './session.js?v=202612161901';
-import { icon, hydrateIcons } from './icons.js?v=202612161901';
+import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, docSnap, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612161915';
+import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612161915';
+import * as V from './viewer.js?v=202612161915';
+import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612161915';
+import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf, compressPdf } from './export.js?v=202612161915';
+import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog, compressDialog, compressResultDialog } from './dialogs.js?v=202612161915';
+import { saveSession, loadSession, clearSession } from './session.js?v=202612161915';
+import { icon, hydrateIcons } from './icons.js?v=202612161915';
 
 const $ = s => document.querySelector(s);
 const body = document.body;
@@ -175,8 +175,17 @@ function enterEditor(intent) {
   history.pushState({ view: 'editor' }, '', location.pathname + '#edit');
 }
 
+// ---------- leaving without exporting ----------
+// Changes count as exported once they went out in any file (download, compressed, images, text, split, print).
+let exportedSnap = null;
+const unexported = () => body.dataset.view === 'editor' && S.doc.pages.length > 0 && isDirty() && docSnap() !== exportedSnap;
+function confirmExit() {
+  if (!unexported()) return Promise.resolve(true);
+  return modal(`<h2>Exit without exporting?</h2><p class="lead">You haven't downloaded your changes yet. Are you sure you want to exit? (Your work stays on this device and you can resume it from the LumaPDF home screen.)</p>
+    <div class="actions"><button class="ghost" data-res="cancel" autofocus>No</button><button class="primary" data-res="ok">Yes, exit</button></div>`).then(Boolean);
+}
 async function leaveEditor() {
-  if (isDirty() && !(await confirmBox('Leave the editor?', 'Your work is kept on this device, and you can resume it from the home screen.', 'Leave'))) return;
+  if (!(await confirmExit())) return;
   await saveNow();
   body.dataset.view = 'home'; showResume();
   history.replaceState(null, '', location.pathname);
@@ -420,6 +429,7 @@ const safeName = (ext = '.pdf', suffix = '') => {
   return base + suffix + ext;
 };
 function saveBlob(bytes, name, type) {
+  exportedSnap = docSnap();
   const url = URL.createObjectURL(new Blob([bytes], { type }));
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
@@ -442,6 +452,7 @@ async function download(opts) {
 }
 async function printDoc() {
   const bytes = await build(); if (!bytes) return;
+  exportedSnap = docSnap();
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
   const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; f.src = url;
   document.body.appendChild(f);
@@ -517,7 +528,8 @@ const isImagePage = p => !p.src && S.doc.objects.some(o => o.page === p.id && o.
 async function textlessPages(limit = 400) {
   const out = [];
   for (const p of S.doc.pages.slice(0, limit)) {
-    if (p.src) { const src = S.sources.get(p.src); if (src.encrypted || src.ocrPages?.has(p.idx)) continue; if (!(await textItems(p)).length) out.push(p); }
+    if (p.src) { const src = S.sources.get(p.src); if (!src) return [];        // document was closed meanwhile
+      if (src.encrypted || src.ocrPages?.has(p.idx)) continue; if (!(await textItems(p)).length) out.push(p); }
     else if (isImagePage(p)) out.push(p);
   }
   return out;
@@ -525,6 +537,7 @@ async function textlessPages(limit = 400) {
 let ocrOffered = false;
 async function offerOcr(auto) {
   let pages = await textlessPages(auto ? 20 : 400);
+  if (auto && body.dataset.view !== 'editor') return;
   if (!pages.length) { if (!auto) toast('Every page already has real text. Click any line to edit it.'); return; }
   if (auto && ocrOffered) return;
   ocrOffered = true;
@@ -610,6 +623,7 @@ async function runAction(act, el) {
     case 'fitpage': V.fit('page'); break;
     case 'zoommenu': menu(el, [50, 75, 100, 125, 150, 200, 300].map(z => ({ label: z + '%', run: () => V.setZoom(z / 100) })).concat(['-', { label: 'Fit width', icon: 'fitw', run: () => V.fit('width') }, { label: 'Fit page', icon: 'fitp', run: () => V.fit('page') }])); break;
     case 'pdftools': toolsMenu(el); break;
+    case 'new': leaveEditor(); break;
     case 'search': $('#searchbar').hidden ? openSearch() : closeSearch(); break;
     case 'search-next': gotoHit(S.ui.hit + 1); break;
     case 'search-prev': gotoHit(S.ui.hit - 1); break;
@@ -660,6 +674,14 @@ document.addEventListener('click', e => {
   if (a) { if (a.tagName === 'A') e.preventDefault(); runAction(a.dataset.act, a); }
   if (e.target.closest('#themeHome')) runAction('themeHome');
 });
+
+// the ailona.io logo and its menu links leave the app: same question first
+document.addEventListener('click', async e => {
+  const a = e.target.closest('.ai-nav a[href]');
+  if (!a || !unexported() || e.ctrlKey || e.metaKey || e.shiftKey || a.target === '_blank') return;
+  e.preventDefault(); e.stopPropagation();
+  if (await confirmExit()) { await saveNow(); location.href = a.href; }
+}, true);
 
 // ---------- inputs ----------
 $('#fileOpen').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) openFiles(f); };

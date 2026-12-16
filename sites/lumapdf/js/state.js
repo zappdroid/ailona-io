@@ -54,6 +54,7 @@ export function redo() {
 export const canUndo = () => past.length > 0;
 export const canRedo = () => future.length > 0;
 export const isDirty = () => past.length > 0;
+export const docSnap = () => lastSnap;          // current document state, to compare with the last export
 
 // ---------- helpers ----------
 export const pageById = id => S.doc.pages.find(p => p.id === id);
