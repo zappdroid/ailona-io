@@ -2,16 +2,16 @@
 
 Settings come from the environment (set in Hostinger, never in this public repo):
   LM_ALLOWED      email addresses that may sign in, comma separated
-  LM_MAIL_TOKEN   Hostinger Mail API token of the mailbox that sends the codes
+Codes are sent by this server itself as login@ailona.io (see mailer.py); replies go to the first allowed address.
 """
-import hashlib, hmac, json, os, re, secrets, shutil, sqlite3, threading, time, urllib.request
+import hashlib, hmac, json, os, re, secrets, shutil, sqlite3, threading, time
+import mailer
 from flask import Blueprint, g, jsonify, make_response, request, send_file
 
 HOME = os.environ.get("MOTION_HOME", "/tmp/lumamotion-home")
 FILES = os.path.join(HOME, "files")
-ALLOWED = {e.strip().lower() for e in os.environ.get("LM_ALLOWED", "").split(",") if e.strip()}
-MAIL_TOKEN = os.environ.pop("LM_MAIL_TOKEN", "")          # not passed on to ffmpeg and other child processes
-MAIL_API = os.environ.get("LM_MAIL_API", "https://api.mail.hostinger.com")
+OWNERS = [e.strip().lower() for e in os.environ.get("LM_ALLOWED", "").split(",") if e.strip()]
+ALLOWED = set(OWNERS)
 DAYS = 7
 CODE_MINUTES, TRIES = 10, 5
 GB = 1024 ** 3
@@ -62,36 +62,22 @@ sha = lambda s: hashlib.sha256(s.encode()).hexdigest()
 asks, sent, sent_ip = {}, [], {}                          # codes waiting to be typed; recent sends
 
 
-def mail_call(path, body=None):
-    r = urllib.request.Request(MAIL_API + path, data=None if body is None else json.dumps(body).encode(), method="GET" if body is None else "POST",
-                               headers={"Authorization": "Bearer " + MAIL_TOKEN, "Content-Type": "application/json", "Accept": "application/json", "User-Agent": "LumaMotion/1.0"})
-    with urllib.request.urlopen(r, timeout=25) as f:
-        t = f.read()
-        return json.loads(t) if t else {}
-
-
-def mailbox():
-    d = mail_call("/api/v1/me")["data"]
-    return (d.get("mailboxes") or d.get("mailBoxes"))[0]["resourceId"]
-
-
 def mail_ok():
-    if not MAIL_TOKEN or not ALLOWED: return "not set up"
-    try: mailbox(); return "ready"
-    except Exception as e: return "failing: " + type(e).__name__ + " " + str(getattr(e, "code", ""))
+    return mailer.status() if ALLOWED else "not set up"
 
 
 def send_code(to, code):
     text = f"Your LumaMotion sign-in code is {code}\n\nIt works for {CODE_MINUTES} minutes and keeps this device signed in for {DAYS} days.\nIf you didn't ask for it, ignore this email. Nobody can sign in without the code."
     html = f"""<div style="font-family:Arial,sans-serif;max-width:420px;margin:0 auto;padding:24px;color:#121826"><p style="letter-spacing:2px;font-weight:bold">LUMA&bull;MOTION</p><p>Your sign-in code:</p>
 <p style="font-size:34px;font-weight:bold;letter-spacing:8px;margin:12px 0">{code}</p><p>It works for {CODE_MINUTES} minutes and keeps this device signed in for {DAYS} days.</p><p style="color:#5a6779;font-size:13px">If you didn't ask for it, ignore this email. Nobody can sign in without the code.</p></div>"""
-    mail_call(f"/api/v1/mailboxes/{mailbox()}/send", dict(to=[to], displayName="LumaMotion", subject=f"{code} is your LumaMotion code", text=text, html=html))
+    mailer.send(to, f"{code} is your LumaMotion code", text, html, reply_to=OWNERS[0])
 
 
 @bp.post("/api/motion/auth/start")
 def auth_start():
     email = str((request.get_json(force=True, silent=True) or {}).get("email", "")).strip().lower()
     if not re.fullmatch(r"[^@\s]{1,64}@[^@\s]{1,190}", email): return err("Type your email address")
+    if mail_ok() != "ready": return err("Sign-in emails aren't switched on yet: the ailona.io mail records still need to be added at GoDaddy.", 503)
     now, ip = time.time(), request.headers.get("X-Client-IP") or request.remote_addr or "?"
     with lock:
         for k in [k for k, a in asks.items() if a["until"] < now]: asks.pop(k)
@@ -110,7 +96,7 @@ def auth_start():
     if ok:
         try: send_code(email, code)
         except Exception as e:
-            print("mail failed:", type(e).__name__, getattr(e, "code", ""), flush=True)
+            print("mail failed:", type(e).__name__, str(e)[:300], flush=True)
             asks.pop(ask, None)
             return err("The code email couldn't be sent. Try again in a minute.", 502)
     return jsonify(ask=ask)                                # same answer for every address, so nobody can probe who has access

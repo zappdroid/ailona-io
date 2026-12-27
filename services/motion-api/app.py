@@ -56,7 +56,7 @@ def health():
         whisper = importlib.util.find_spec("faster_whisper") is not None
     except Exception:
         whisper = False
-    return jsonify(ok=True, transcribe=whisper, queued=waiting.qsize(), selftest=SELFTEST)   # public: no personal details here
+    return jsonify(ok=True, transcribe=whisper, queued=waiting.qsize(), mail=account.mail_ok(), selftest=SELFTEST)   # public: no personal details here
 
 
 @app.post("/api/motion/upload")
@@ -195,7 +195,8 @@ SELFTEST = {"started": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}
 def selftest(j, tmp):
     """Once per start: a spoken test sentence and a 5 s 1080p render. Also downloads the speech model, so the first user doesn't wait."""
     os.makedirs(tmp, exist_ok=True)
-    SELFTEST["mail"] = account.mail_ok()
+    SELFTEST["mail_port"] = account.mailer.port_open()
+    for r in account.mailer.dns_records(): print("DNS record for", account.mailer.DOMAIN, *r, sep=" | ", flush=True)   # public values
     say, clip = os.path.join(tmp, "say.wav"), os.path.join(tmp, "clip.mp4")
     ff = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i"]
     try:

@@ -103,9 +103,8 @@ services:
       HF_HOME: /models
       MOTION_HOME: /data
       MOTION_KEEP_GB: "40"
-      # private settings, kept in the Hostinger project's environment
+      # private setting, kept in the Hostinger project's environment
       LM_ALLOWED: ${LM_ALLOWED:-}
-      LM_MAIL_TOKEN: ${LM_MAIL_TOKEN:-}
       PYTHONDONTWRITEBYTECODE: "1"
     volumes:
       - code:/code:ro

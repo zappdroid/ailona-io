@@ -66,6 +66,8 @@ Changes to `deploy/docker-compose.yml` itself (such as a new container) are the 
 `services/motion-api/render.py` repeats the rules in `core.js` (`layersAt`, `kfval`) and the shader in `engine.js`. Change them together, or exports stop matching the preview.
 Finished renders are deleted after 3 hours; saved videos stay until their project is deleted. One job runs at a time.
 
-Two private settings live in the Hostinger project's environment, never in this repo: `LM_ALLOWED` (who may sign in, comma separated) and `LM_MAIL_TOKEN` (Hostinger Mail API token that sends the codes). Pass both again whenever the compose project is redeployed.
+One private setting lives in the Hostinger project's environment, never in this repo: `LM_ALLOWED` (who may sign in, comma separated). Pass it again whenever the compose project is redeployed.
+
+Sign-in codes are sent by the VPS itself as `login@ailona.io` (`mailer.py`). The domain's DNS at GoDaddy needs the TXT records the service prints in its log at start.
 
 After each start the service tests itself (a 1080p render and a spoken sentence). Results: https://lumamotion.ailona.io/api/motion/health
