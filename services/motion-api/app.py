@@ -184,7 +184,7 @@ def run_transcribe(j):
     j["result"] = result
 
 
-SELFTEST = {}
+SELFTEST = {"started": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}
 
 
 def selftest(j, tmp):
