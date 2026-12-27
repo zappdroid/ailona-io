@@ -22,7 +22,10 @@ export const emit = (ev, d) => (subs[ev] || []).forEach(f => f(d));
 
 /* ---------- undo + saving ---------- */
 let undo = [], redo = [], last = JSON.stringify(S.p);
+let held = false;
+export function hold(on) { held = on; if (!on) commit(); }   // several edits, one undo step
 export function commit() {
+  if (held) return;
   const now = JSON.stringify(S.p);
   if (now === last) return;
   undo.push(last); if (undo.length > 120) undo.shift();

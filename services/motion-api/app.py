@@ -53,7 +53,7 @@ def health():
         whisper = importlib.util.find_spec("faster_whisper") is not None
     except Exception:
         whisper = False
-    return jsonify(ok=True, transcribe=whisper, queued=waiting.qsize())
+    return jsonify(ok=True, transcribe=whisper, queued=waiting.qsize(), selftest=SELFTEST)
 
 
 @app.post("/api/motion/upload")
@@ -184,6 +184,34 @@ def run_transcribe(j):
     j["result"] = result
 
 
+SELFTEST = {}
+
+
+def selftest(j, tmp):
+    """Once per start: a spoken test sentence and a 5 s 1080p render. Also downloads the speech model, so the first user doesn't wait."""
+    os.makedirs(tmp, exist_ok=True)
+    say, clip = os.path.join(tmp, "say.wav"), os.path.join(tmp, "clip.mp4")
+    ff = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i"]
+    try:
+        t = time.time()
+        subprocess.run([*ff, "testsrc2=s=1920x1080:r=30:d=5", "-f", "lavfi", "-i", "sine=440:d=5", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", clip], check=True, timeout=120)
+        spec = render.clean_spec(dict(w=1920, h=1080, fps=30, dur=5, tracks=[dict(clips=[dict(kind="video", dur=5, media="x", sw=1920, sh=1080, tout=dict(type="dissolve", dur=1))])]), lambda *_: clip)
+        t = time.time()
+        out = render.run(dict(spec=spec, cancel=False), os.path.join(tmp, "r"))
+        SELFTEST["render"] = dict(ok=os.path.getsize(out) > 10000, seconds=round(time.time() - t, 1), video="5 s 1080p")
+    except Exception as e:
+        app.logger.exception("selftest render"); SELFTEST["render"] = dict(ok=False, error=type(e).__name__)
+    try:
+        subprocess.run([*ff, "flite=text='Welcome to Dubai Marina. This apartment has two bedrooms.':voice=slt", "-ar", "16000", "-ac", "1", say], check=True, timeout=60)
+        for model in ("base", "small"):
+            t = time.time()
+            q = dict(spec=dict(path=say, model=model, lang="en"), cancel=False)
+            run_transcribe(q)
+            SELFTEST["speech_" + model] = dict(ok=True, heard=" ".join(w["w"] for w in q["result"]["words"]), seconds=round(time.time() - t, 1))
+    except Exception as e:
+        app.logger.exception("selftest speech"); SELFTEST["speech"] = dict(ok=False, error=type(e).__name__)
+
+
 def worker():
     while True:
         jid = waiting.get()
@@ -194,6 +222,9 @@ def worker():
             if j["kind"] == "render":
                 j["file"] = render.run(j, os.path.join(DATA, "j_" + jid))
                 j["size"] = os.path.getsize(j["file"])
+            elif j["kind"] == "selftest":
+                selftest(j, os.path.join(DATA, "j_" + jid))
+                shutil.rmtree(os.path.join(DATA, "j_" + jid), ignore_errors=True)
             else:
                 run_transcribe(j)
             j["progress"], j["state"] = 1, "done"
@@ -223,5 +254,9 @@ def cleaner():
                     except OSError: pass
 
 
+if os.environ.get("HF_HOME"):   # only on the server
+    enqueue_self = secrets.token_urlsafe(18)
+    jobs[enqueue_self] = dict(kind="selftest", spec=None, ip="-", state="queued", progress=0, stage="Self test", cancel=False, made=time.time())
+    waiting.put(enqueue_self)
 threading.Thread(target=worker, daemon=True).start()
 threading.Thread(target=cleaner, daemon=True).start()

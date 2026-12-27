@@ -11,9 +11,9 @@
 <meta property="og:type" content="website"><meta property="og:site_name" content="ailona.io">
 <meta property="og:title" content="LumaMotion — video editor in your browser"><meta property="og:description" content="Cut, trim, keyframe, grade, caption and score video on a real multi-track timeline."><meta property="og:url" content="https://lumamotion.ailona.io/">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="/_shared/nav.css?v=202612280007">
-<script src="/_shared/nav.js?v=202612280007" defer></script>
-<link rel="stylesheet" href="css/app.css?v=202612280007">
+<link rel="stylesheet" href="/_shared/nav.css?v=202612280016">
+<script src="/_shared/nav.js?v=202612280016" defer></script>
+<link rel="stylesheet" href="css/app.css?v=202612280016">
 </head>
 <body data-view="home">
 
@@ -65,6 +65,12 @@
   <aside class="inspector" id="inspector"><div class="sheet-bar"><b>Edit clip</b><button class="ib" data-act="closesheet" data-icon="x" aria-label="Close"></button></div><div id="inspBody"></div></aside>
   <section class="tl" aria-label="Timeline">
     <div class="grip" id="grip" aria-hidden="true"></div>
+    <form class="ask" id="ask" autocomplete="off">
+      <span data-icon="magic" data-size="18"></span>
+      <input type="text" id="askIn" enterkeyhint="go" maxlength="600" aria-label="Tell LumaMotion what to edit" placeholder="Tell it what to edit: cut the silences, add captions">
+      <button class="primary sm" id="askGo">Edit</button>
+      <div id="askTips" class="tips" hidden></div>
+    </form>
     <div class="tools">
       <button class="ib" data-act="t-select" data-icon="cursor" title="Select (V)"></button>
       <button class="ib" data-act="t-razor" data-icon="razor" title="Razor (C)"></button>
@@ -94,6 +100,6 @@
 <dialog id="dlg"></dialog>
 <div id="menu" class="menu" hidden role="menu"></div>
 <div id="toasts" aria-live="polite"></div>
-<script type="module" src="js/app.js?v=202612280007"></script>
+<script type="module" src="js/app.js?v=202612280016"></script>
 </body>
 </html>

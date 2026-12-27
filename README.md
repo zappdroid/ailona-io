@@ -59,7 +59,10 @@ Changes to `deploy/docker-compose.yml` itself (such as a new container) are the 
 | `js/engine.js` | preview, playback, text drawing |
 | `js/timeline.js` | the timeline canvas |
 | `js/export.js` | uploads, server render, captions, browser recording |
+| `js/prompt.js` | reads typed requests (English and Spanish) into edit steps; `RUN` in `app.js` carries them out |
 | `js/app.js` | panels, inspector, shortcuts |
 
 `services/motion-api/render.py` repeats the rules in `core.js` (`layersAt`, `kfval`) and the shader in `engine.js`. Change them together, or exports stop matching the preview.
 Uploads and renders are deleted after 3 hours. One job runs at a time; each visitor can queue two.
+
+After each start the service tests itself (a 1080p render and a spoken sentence). Results: https://lumamotion.ailona.io/api/motion/health
