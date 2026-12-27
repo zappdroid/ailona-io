@@ -1,7 +1,7 @@
 // The workspace: page canvases (pdf.js), the editing layer, and every pointer interaction.
-import { pdfjsLib, textItems, cachedTextItems } from './load.js?v=202612161923';
-import { S, emit, commit, uid, pageById, pageIndex, objById, objsOn, displayRot, resolveText } from './state.js?v=202612161923';
-import { icon } from './icons.js?v=202612161923';
+import { pdfjsLib, textItems, cachedTextItems } from './load.js?v=202612280007';
+import { S, emit, commit, uid, pageById, pageIndex, objById, objsOn, displayRot, resolveText } from './state.js?v=202612280007';
+import { icon } from './icons.js?v=202612280007';
 
 let scrollEl, docEl, io;
 const pageEls = new Map();      // page id -> element

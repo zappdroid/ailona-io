@@ -82,5 +82,30 @@ services:
     volumes:
       - code:/code:ro
 
+  # LumaMotion server tools: final renders (ffmpeg + OpenCV) and speech to text (faster-whisper).
+  # One worker on purpose: the job queue lives in memory. Low CPU priority so renders don't slow the other sites.
+  motionapi:
+    image: python:3.12-slim
+    restart: unless-stopped
+    depends_on: [sync]
+    cpu_shares: 256
+    mem_limit: 3g
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until [ -f /code/services/motion-api/app.py ]; do sleep 3; done
+        apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null && rm -rf /var/lib/apt/lists/*
+        pip install --no-cache-dir -q -r /code/services/motion-api/requirements.txt
+        exec gunicorn --reload -w 1 --threads 12 --timeout 300 -b 0.0.0.0:8000 --chdir /code/services/motion-api app:app
+    environment:
+      MOTION_DATA: /tmp/lumamotion
+      MOTION_STORE_GB: "12"
+      HF_HOME: /models
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - code:/code:ro
+      - models:/models
+
 volumes:
   code:
+  models:
