@@ -1,17 +1,11 @@
 // Talks to the ailona VPS: uploads, final renders, speech to text. Plus a real-time browser export as a backup.
-import { S, layersAt, cubeFor, colorKey, onTrack, total, mediaOf, end, commit, cuesFromWords, emit } from './core.js?v=202612280016';
-import { files, voiceMix, wav } from './media.js?v=202612280016';
-import * as E from './engine.js?v=202612280016';
+import { S, layersAt, cubeFor, colorKey, onTrack, total, mediaOf, end, commit, cuesFromWords, emit } from './core.js?v=202612280044';
+import { files, voiceMix, wav } from './media.js?v=202612280044';
+import * as E from './engine.js?v=202612280044';
+
+import { call, post, ensure } from './cloud.js?v=202612280044';
 
 const API = '/api/motion', onServer = new Map();
-async function call(path, opt = {}) {
-  let r; try { r = await fetch(API + path, opt); } catch { throw Error("Can't reach the server. Check your connection."); }
-  const type = r.headers.get('content-type') || '';
-  const j = type.includes('json') ? await r.json() : null;
-  if (!r.ok || !j) { const e = Error(j?.error || (r.status === 413 ? 'That file is too big for the server' : 'The render server isn\'t answering right now')); e.status = r.status; e.data = j; throw e; }
-  return j;
-}
-const post = (p, b) => call(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
 export const health = () => call('/health').catch(() => null);
 const stopIf = c => { if (c?.stop) throw Object.assign(Error('Cancelled'), { cancelled: true }); };
 
@@ -42,8 +36,8 @@ export const outSize = short => { const k = short / Math.min(S.p.w, S.p.h), e = 
 
 export async function serverRender({ short, fps, quality, format, loud, captions }, prog, ctl) {
   const P = S.p, [w, h] = outSize(short), video = format !== 'mp3'; await E.fontsReady;
-  const used = [...new Set(P.clips.filter(c => c.media && (video || c.kind !== 'image')).map(c => c.media))].map(id => P.media.find(m => m.id === id)), size = used.reduce((a, m) => a + (files[m.id]?.blob.size || 0), 0) || 1, ids = {}; let done = 0;
-  for (const m of used) { const b = files[m.id]?.blob; if (!b) throw Error(`${m.name} is missing. Import it again or remove its clips.`); ids[m.id] = await mediaId(m.id, b, m.kind, p => prog((done + p * b.size) / size * .4, 'Sending your files'), ctl); done += b.size; }
+  const used = [...new Set(P.clips.filter(c => c.media && (video || c.kind !== 'image')).map(c => c.media))].map(id => P.media.find(m => m.id === id)), size = used.reduce((a, m) => a + (m.size || 0), 0) || 1, ids = {}; let done = 0;
+  for (const m of used) { await Promise.race([ensure(m, files[m.id]?.blob, p => prog((done + p * m.size) / size * .4, 'Uploading your files')), new Promise((_, no) => { const k = setInterval(() => { if (ctl?.stop) { clearInterval(k); no(Object.assign(Error('Cancelled'), { cancelled: true })); } else if (ctl?.done) clearInterval(k); }, 300); })]); ids[m.id] = m.id; done += m.size || 0; }
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', { willReadFrequently: true }), tracks = [], lutIds = {};
   for (const t of P.tracks) {
     const clips = [];

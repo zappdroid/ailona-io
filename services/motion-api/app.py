@@ -8,12 +8,14 @@
   POST /api/motion/jobs/<id>/cancel
   GET  /api/motion/jobs/<id>/file    the finished video
 
+Everything except /health and /auth needs a signed-in session: see account.py.
 One job runs at a time. Files get random names and are deleted a few hours after last use.
 Must run as ONE gunicorn worker with threads: the job queue lives in memory.
 """
 import json, os, queue, secrets, shutil, subprocess, sys, threading, time
-from flask import Flask, abort, jsonify, request, send_file
+from flask import Flask, abort, g, jsonify, request, send_file
 import render
+import account
 
 DATA = os.environ.get("MOTION_DATA", "/tmp/lumamotion")
 MB = 1024 * 1024
@@ -26,6 +28,7 @@ MAX_QUEUE, MAX_PER_IP = 8, 2
 shutil.rmtree(DATA, ignore_errors=True)
 os.makedirs(DATA, exist_ok=True)
 app = Flask(__name__)
+app.register_blueprint(account.bp)
 app.config["MAX_CONTENT_LENGTH"] = CHUNK + MB
 media, jobs, waiting, lock = {}, {}, queue.Queue(), threading.Lock()
 
@@ -41,7 +44,7 @@ def client_ip():
 
 @app.after_request
 def headers(resp):
-    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["Cache-Control"] = g.get("cache", "no-store")
     resp.headers["X-Content-Type-Options"] = "nosniff"
     return resp
 
@@ -53,7 +56,7 @@ def health():
         whisper = importlib.util.find_spec("faster_whisper") is not None
     except Exception:
         whisper = False
-    return jsonify(ok=True, transcribe=whisper, queued=waiting.qsize(), selftest=SELFTEST)
+    return jsonify(ok=True, transcribe=whisper, queued=waiting.qsize(), selftest=SELFTEST)   # public: no personal details here
 
 
 @app.post("/api/motion/upload")
@@ -93,6 +96,8 @@ def has_upload(mid):
 
 
 def ready(mid, *kinds):
+    kept = account.stored(mid, kinds)          # a file from the signed-in person's own storage
+    if kept: return kept
     m = media.get(mid) if isinstance(mid, str) else None
     if not m or m["got"] != m["size"]: bad("A file is missing on the server, export again", 409)
     if m["kind"] not in kinds: bad("Wrong kind of file")
@@ -190,6 +195,7 @@ SELFTEST = {"started": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}
 def selftest(j, tmp):
     """Once per start: a spoken test sentence and a 5 s 1080p render. Also downloads the speech model, so the first user doesn't wait."""
     os.makedirs(tmp, exist_ok=True)
+    SELFTEST["mail"] = account.mail_ok()
     say, clip = os.path.join(tmp, "say.wav"), os.path.join(tmp, "clip.mp4")
     ff = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i"]
     try:
@@ -241,6 +247,8 @@ def worker():
 def cleaner():
     while True:
         time.sleep(300)
+        try: account.tidy()
+        except Exception: app.logger.exception("tidy")
         now = time.time()
         busy = any(j["state"] in ("queued", "running") for j in jobs.values())
         for jid, j in list(jobs.items()):

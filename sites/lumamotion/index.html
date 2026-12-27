@@ -11,23 +11,32 @@
 <meta property="og:type" content="website"><meta property="og:site_name" content="ailona.io">
 <meta property="og:title" content="LumaMotion — video editor in your browser"><meta property="og:description" content="Cut, trim, keyframe, grade, caption and score video on a real multi-track timeline."><meta property="og:url" content="https://lumamotion.ailona.io/">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="/_shared/nav.css?v=202612280016">
-<script src="/_shared/nav.js?v=202612280016" defer></script>
-<link rel="stylesheet" href="css/app.css?v=202612280016">
+<link rel="stylesheet" href="/_shared/nav.css?v=202612280044">
+<script src="/_shared/nav.js?v=202612280044" defer></script>
+<link rel="stylesheet" href="css/app.css?v=202612280044">
 </head>
 <body data-view="home">
 
+<section id="gate" class="gate" hidden aria-label="Sign in">
+  <form id="gateForm" class="gatebox" novalidate>
+    <div class="orb" aria-hidden="true"></div>
+    <h1>LUMA•MOTION</h1>
+    <div id="gateMail"><p>Enter your email and we'll send you a sign-in code.</p><label for="gEmail">Email</label><input type="email" id="gEmail" autocomplete="username email" inputmode="email" autocapitalize="none" maxlength="200"><button class="primary wide" id="gSend">Send code</button></div>
+    <div id="gateCode" hidden><p id="gInfo"></p><label for="gCode">6-digit code</label><input type="text" id="gCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7"><button class="primary wide" id="gGo">Sign in</button><button type="button" class="ghost wide" id="gBack">Use another email or get a new code</button></div>
+    <p id="gErr" class="gerr" role="alert"></p>
+  </form>
+</section>
 <section id="home" aria-label="LumaMotion home">
-  <header class="h-top"><div data-ailona-nav></div><div class="h-actions"><button class="ghost round" data-act="theme" data-icon="moon" aria-label="Light or dark"></button><button class="primary" data-act="blank">New project</button></div></header>
+  <header class="h-top"><div data-ailona-nav></div><div class="h-actions"><button class="ghost round" data-act="theme" data-icon="moon" aria-label="Light or dark"></button><button class="ghost" data-act="signout">Sign out</button><button class="primary" data-act="blank">New project</button></div></header>
   <div class="hero">
     <div class="orb" aria-hidden="true"></div>
     <h1>LUMA•MOTION</h1>
     <p class="sub">Video editor</p>
     <div class="rule"></div>
     <button class="drop" id="drop" data-act="import"><span data-icon="upload" data-size="28"></span><strong>Drop videos, photos or music here</strong><span>or <u>choose files</u> to start a project</span></button>
-    <p class="privacy">You edit on your own device. Files go to our server only when you export or make automatic captions, and are deleted a few hours later.</p>
+    <p class="privacy">Your videos and projects are saved privately on your server, so you can open them on any device you sign in to.</p>
   </div>
-  <div id="recent" class="recent" hidden><h2>Your projects</h2><div id="recentList"></div><p class="muted">Saved in this browser only.</p></div>
+  <div id="recent" class="recent" hidden><h2>Your projects</h2><div id="recentList"></div><p class="muted small" id="usage"></p></div>
   <footer class="h-foot"><a href="https://ailona.io/projects/">← All ailona.io tools</a><span>LumaMotion beta</span></footer>
 </section>
 
@@ -100,6 +109,6 @@
 <dialog id="dlg"></dialog>
 <div id="menu" class="menu" hidden role="menu"></div>
 <div id="toasts" aria-live="polite"></div>
-<script type="module" src="js/app.js?v=202612280016"></script>
+<script type="module" src="js/app.js?v=202612280044"></script>
 </body>
 </html>

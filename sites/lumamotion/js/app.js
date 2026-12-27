@@ -1,10 +1,11 @@
 // LumaMotion interface: panels, inspector, shortcuts, dialogs.
-import * as K from './core.js?v=202612280016';
-import * as M from './media.js?v=202612280016';
-import * as E from './engine.js?v=202612280016';
-import * as TL from './timeline.js?v=202612280016';
-import { parse } from './prompt.js?v=202612280016';
-import * as X from './export.js?v=202612280016';
+import * as K from './core.js?v=202612280044';
+import * as M from './media.js?v=202612280044';
+import * as E from './engine.js?v=202612280044';
+import * as TL from './timeline.js?v=202612280044';
+import { parse } from './prompt.js?v=202612280044';
+import * as C from './cloud.js?v=202612280044';
+import * as X from './export.js?v=202612280044';
 const { S, on, emit, commit, clamp } = K, $ = id => document.getElementById(id), files = M.files;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const P = { upload: 'M12 16V4M7 9l5-5 5 5M5 20h14', download: 'M12 4v11M7 10l5 5 5-5M5 20h14', undo: 'M9 14L4 9l5-5M4 9h10a5.5 5.5 0 010 11h-3', redo: 'M15 14l5-5-5-5M20 9H10a5.5 5.5 0 000 11h3', moon: 'M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z', keyboard: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M8 14h8', x: 'M6 6l12 12M18 6L6 18', play: 'M8 5v14l11-7z', pause: 'M8 5v14M16 5v14', start: 'M6 5v14M19 5L9 12l10 7z', tail: 'M18 5v14M5 5l10 7-10 7z', prev: 'M15 6l-6 6 6 6', next: 'M9 6l6 6-6 6', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', cursor: 'M6 3l13 9-6 1.5L10 20z', razor: 'M6 6a2.5 2.5 0 100 .1M6 18a2.5 2.5 0 100 .1M8 7.5L20 18M8 16.5L20 6', split: 'M12 3v18M8 7H4v10h4M16 7h4v10h-4', trimin: 'M9 3v18M13 7h7v10h-7M6 9l-3 3 3 3', trimout: 'M15 3v18M11 7H4v10h7M18 9l3 3-3 3', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', ripple: 'M4 5v14M20 5v14M8 12h8M11 9l-3 3 3 3M13 9l3 3-3 3', magnet: 'M6 4v8a6 6 0 0012 0V4h-4v8a2 2 0 01-4 0V4zM6 8h4M14 8h4', marker: 'M7 4h10v10l-5 5-5-5z', addtrack: 'M4 6h16M4 11h16M4 16h7M17 14v6M14 17h6', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', fit: 'M4 5v14M20 5v14M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3', sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', media: 'M3 5h18v14H3zM8 5v14M16 5v14M3 12h18', text: 'M5 7V4h14v3M12 4v16M9 20h6', trans: 'M3 6h8v12H3zM13 6h8v12h-8M8 12h8', looks: 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 4v16', cc: 'M3 5h18v14H3zM10 10a2.5 2.5 0 100 4M17 10a2.5 2.5 0 100 4', magic: 'M5 19L16 8M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 12l.7 1.3L21 14l-1.3.7L19 16l-.7-1.3L17 14l1.3-.7z', music: 'M9 18V5l10-2v13M9 18a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM19 16a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z' };
@@ -20,11 +21,14 @@ const theme = t => { document.documentElement.dataset.theme = t; try { localStor
 let ready = false;
 function openEditor() { document.body.dataset.view = 'editor'; if (!ready) { ready = true; TL.initTimeline($('tl')); if (!E.initGL($('gl'))) toast('This browser has no WebGL 2, so the preview is off.'); new ResizeObserver(layout).observe($('view')); } E.sizeCanvas(); layout(); TL.fitAll(); E.refresh(); }
 async function goHome() {
-  E.pause(); await K.saveNow(); E.reset(); sheet(); document.body.dataset.view = 'home'; const L = await K.listProjects(); $('recent').hidden = !L.length;
-  $('recentList').innerHTML = L.map(p => `<div class="proj"><button data-open="${p.id}"><b>${esc(p.name)}</b><span class="muted small">${new Date(p.saved).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${p.clips.length} clips</span></button><button class="ib" data-rm="${p.id}" aria-label="Delete ${esc(p.name)}">${icon('trash', 17)}</button></div>`).join('');
-  $('recentList').onclick = async e => { const o = e.target.closest('[data-open]'), r = e.target.closest('[data-rm]'); if (o) open(L.find(p => p.id === o.dataset.open)); if (r) { const p = L.find(p => p.id === r.dataset.rm); if (await ask(`Delete "${p.name}"?`, 'The project and its files are removed from this browser. This can\'t be undone.', 'Delete')) { await K.deleteProject(p); goHome(); } } };
+  if (document.body.dataset.view === 'editor') { E.pause(); await K.saveNow(); await C.pushNow(); } E.reset(); sheet(); document.body.dataset.view = 'home';
+  let L = await K.listProjects(), all; try { all = await C.list(L); L = all.projects; $('usage').textContent = `${size(all.used)} of ${size(all.quota)} used on your server`; } catch (e) { if (e.status === 401) return; toast(`${e.message} Showing only what's on this device.`); L = L.map(p => ({ id: p.id, name: p.name, clips: p.clips.length, saved: p.saved, here: p })); $('usage').textContent = ''; }
+  $('recent').hidden = !L.length && !all?.used;
+  $('recentList').innerHTML = L.map(p => `<div class="proj"><button data-open="${p.id}"><b>${esc(p.name)}</b><span class="muted small">${new Date(p.saved).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${p.clips} clip${p.clips === 1 ? '' : 's'}${p.cloud ? '' : ' · only on this device'}</span></button><button class="ib" data-rm="${p.id}" aria-label="Delete ${esc(p.name)}">${icon('trash', 17)}</button></div>`).join('');
+  $('recentList').onclick = async e => { const o = e.target.closest('[data-open]'), r = e.target.closest('[data-rm]'); if (o) open(L.find(p => p.id === o.dataset.open)); if (r) { const p = L.find(p => p.id === r.dataset.rm); if (await ask(`Delete "${p.name}"?`, 'The project and its videos are deleted from your server and this device. This can\'t be undone.', 'Delete')) { try { await C.remove(p); const h = (await K.listProjects()).find(q => q.id === p.id); if (h) { h.media.forEach(m => C.cancelUpload(m.id)); await K.deleteProject(h); } } catch (e) { toast(e.message); } goHome(); } } };
 }
-async function open(p) { E.reset(); K.loadProject(p); openEditor(); const lost = await M.restore(p); if (lost) toast(`${lost} file${lost > 1 ? 's are' : ' is'} missing from this browser. Import again to fix.`); drawPanel(); E.refresh(); TL.fitAll(); }
+const size = b => b < 1e6 ? `${Math.ceil(b / 1024)} KB` : b < 1073741824 ? `${Math.round(b / 1048576)} MB` : `${+(b / 1073741824).toFixed(1)} GB`;
+async function open(x) { let p; try { p = await C.open(x); } catch (e) { return toast(e.message); } E.reset(); K.loadProject(p); openEditor(); const lost = await M.restore(p); if (lost) toast(`${lost} file${lost > 1 ? 's are' : ' is'} missing: the upload didn't finish on the other device. Open the project there, or import again.`); drawPanel(); E.refresh(); TL.fitAll(); }
 async function add(list, drop) {
   const got = [], fresh = document.body.dataset.view === 'home'; if (!list.length) return; if (fresh) { E.reset(); K.loadProject(K.newProject(list[0].name.replace(/\.[^.]+$/, '').slice(0, 60))); openEditor(); }
   for (const f of list) { try { const m = await M.importFile(f); got.push(m); } catch (e) { toast(e.message); } }
@@ -170,7 +174,7 @@ async function exportDialog() {
   dlg.innerHTML = `<h2>Export</h2><label class="f"><span>Format</span><select id="xf"><option value="mp4">MP4 video</option><option value="mp3">MP3, sound only</option></select></label><label class="f"><span>Size</span><select id="xs">${[720, 1080, 1440].map(s => { const [w, h] = X.outSize(s); return w * h > 2560 * 1440 || Math.max(w, h) > 2560 ? '' : `<option value="${s}" ${s === 1080 ? 'selected' : ''}>${s === 1440 ? '2K' : s + 'p'} (${w} × ${h})</option>`; }).join('')}</select></label><label class="f"><span>Quality</span><select id="xq"><option value="small">Small file</option><option value="good" selected>Good</option><option value="best">Best, slower</option></select></label><label class="f"><span>Frame rate</span><select id="xr">${[24, 25, 30, 50, 60].map(f => `<option ${f === S.p.fps ? 'selected' : ''}>${f}</option>`).join('')}</select></label>${cap ? '<label class="c"><input type="checkbox" id="xc" checked>Burn in captions</label>' : ''}<label class="c"><input type="checkbox" id="xl" checked>Even out loudness for social media</label><p id="xstat" class="muted small">Checking the render server…</p><div class="acts"><button class="ghost" id="xb">Record in browser</button><button class="primary" id="xgo" disabled>Export</button></div>`;
   dlg.showModal(); const opt = () => ({ format: $('xf').value, short: +$('xs').value, quality: $('xq').value, fps: +$('xr').value, loud: $('xl').checked, captions: !!$('xc')?.checked });
   $('xgo').onclick = async () => { const o = opt(), r = await progress('Exporting', (p, c) => X.serverRender(o, p, c)); if (r) finished(r); }; $('xb').onclick = async () => { const o = opt(), r = await progress('Recording', (p, c) => X.browserRender(o, p, c)); if (r) finished(r); };
-  const h = await up; if (!$('xstat')) return; $('xgo').disabled = !h; $('xstat').textContent = h ? 'Your files are sent to our server, rendered there and deleted after about 3 hours.' : 'The render server is offline right now. "Record in browser" plays your edit once and saves it, with a little less quality.';
+  const h = await up; if (!$('xstat')) return; $('xgo').disabled = !h; $('xstat').textContent = h ? 'Rendered on your server. The finished file stays there for about 3 hours, so download it soon.' : 'The render server is offline right now. "Record in browser" plays your edit once and saves it, with a little less quality.';
 }
 function finished(r) { dlg.innerHTML = `<h2>Your ${r.name.endsWith('mp3') ? 'sound' : 'video'} is ready</h2><p class="muted">${esc(r.name)}, ${(r.size / 1048576).toFixed(1)} MB</p><div class="acts"><button class="ghost">Close</button><a class="primary" style="text-decoration:none" href="${esc(r.url)}" download="${esc(r.name)}">Download</a></div>`; dlg.showModal(); dlg.querySelector('button').onclick = () => dlg.close(); }
 const KEYS = [['Prompt box', '/'],['Play or pause', 'Space'], ['Play faster / stop', 'L / K'], ['One frame, ten frames', '← →, Shift'], ['Previous or next cut', '↑ ↓'], ['Split at playhead', 'S or Ctrl+K'], ['Select, razor', 'V, C'], ['Trim start / end to playhead', 'Q / W'], ['Delete, close the gap', 'Del, Shift+Del'], ['Copy, paste, duplicate', 'Ctrl+C, V, D'], ['Snapping, marker', 'N, M'], ['Zoom, show all', '+ −, \\'], ['Undo, redo', 'Ctrl+Z, Ctrl+Shift+Z'], ['Export', 'Ctrl+E']];
@@ -181,7 +185,7 @@ let clipboard = []; const kdt = () => 1 / S.p.fps;
 const under = () => { const L = K.selected().filter(c => S.t > c.start + K.EPS && S.t < K.end(c) - K.EPS); return L.length ? L : S.p.clips.filter(c => !K.locked(c) && !K.track(c.track).bed && S.t > c.start + K.EPS && S.t < K.end(c) - K.EPS); };
 const fresh = () => { commit(); emit('select'); E.refresh(); };
 const A = {
-  import: () => $('file').click(), blank: () => { E.reset(); K.loadProject(K.newProject()); openEditor(); drawPanel(); }, home: goHome, theme: () => theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'), undo: () => { K.doUndo(); E.refresh(); }, redo: () => { K.doRedo(); E.refresh(); }, closesheet: () => sheet(), insp: () => sheet('insp'), export: exportDialog,
+  signout: async () => { try { await C.signOut(); } catch (e) { toast(e.message); } }, import: () => $('file').click(), blank: () => { E.reset(); K.loadProject(K.newProject()); openEditor(); drawPanel(); }, home: goHome, theme: () => theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'), undo: () => { K.doUndo(); E.refresh(); }, redo: () => { K.doRedo(); E.refresh(); }, closesheet: () => sheet(), insp: () => sheet('insp'), export: exportDialog,
   keys: () => { dlg.innerHTML = `<h2>Keyboard shortcuts</h2><div class="keys">${KEYS.map(([a, b]) => `<span>${a}</span><kbd>${esc(b)}</kbd>`).join('')}</div><div class="acts"><button class="ghost">Close</button></div>`; dlg.showModal(); dlg.querySelector('button').onclick = () => dlg.close(); },
   play: E.toggle, tostart: () => E.seek(0), toend: () => E.seek(K.total()), back: () => E.seek(S.t - kdt()), fwd: () => E.seek(S.t + kdt()), full: () => document.fullscreenElement ? document.exitFullscreen() : $('view').requestFullscreen?.(),
   't-select': () => { S.tool = 'select'; tools(); }, 't-razor': () => { S.tool = 'razor'; tools(); }, snap: () => { S.snap = !S.snap; tools(); },
@@ -289,8 +293,23 @@ on('change', () => { document.querySelector('[data-act=undo]').disabled = !K.can
 on('load', () => { tab = 'media'; drawPanel(); drawInsp(); tools(); }); on('media', () => { if (tab === 'media') drawPanel(); });
 on('time', () => { $('tc').textContent = K.fmt(S.t); syncInsp(); handles(); if (tab === 'cc' && S.playing) document.querySelectorAll('#words span').forEach(s => { const w = wordOf2(s); s.classList.toggle('now', !!w && S.t >= w.s && S.t < w.e); }); });
 const wordOf2 = s => S.p.captions.cues.find(q => q.id === s.dataset.q)?.words[+s.dataset.i];
-on('play', () => { $('playb').innerHTML = icon(S.playing ? 'pause' : 'play'); $('playb').setAttribute('aria-label', S.playing ? 'Pause' : 'Play'); handles(); }); on('saving', () => $('saveState').textContent = 'Saving'); on('saved', ok => $('saveState').textContent = ok ? 'Saved in this browser' : 'Not saved: browser storage is full');
+on('play', () => { $('playb').innerHTML = icon(S.playing ? 'pause' : 'play'); $('playb').setAttribute('aria-label', S.playing ? 'Pause' : 'Play'); handles(); }); const status = () => { const u = C.uploading; $('saveState').textContent = u.left ? `Uploading ${u.left > 1 ? `${u.left} files, ` : ''}${Math.round(u.p * 100)}%` : u.error ? 'A file is not saved on the server' : C.sync.state === 'Saved' ? 'Saved on your server' : C.sync.state; };
+on('sync', status); on('upload', status); on('renamed', () => { $('docName').value = S.p.name; }); addEventListener('beforeunload', e => { if (C.uploading.left) e.preventDefault(); });
+/* ---------- sign in ---------- */
+let ask1 = '', entered = false; const gErr = s => $('gErr').textContent = s || '';
+function gate() { if (!$('gate').hidden) return; if (S.playing) E.pause(); if (dlg.open) dlg.close(); $('gate').hidden = false; $('gateMail').hidden = false; $('gateCode').hidden = true; gErr(); try { $('gEmail').value ||= localStorage.lmEmail || ''; } catch { } $('gEmail').focus(); }
+on('signin', gate);
+$('gBack').onclick = () => { $('gateMail').hidden = false; $('gateCode').hidden = true; gErr(); $('gEmail').focus(); };
+$('gCode').oninput = e => { const v = e.target.value.replace(/\D/g, ''); if (v !== e.target.value) e.target.value = v; if (v.length === 6) $('gateForm').requestSubmit(); };
+let gBusy = false;
+$('gateForm').onsubmit = async e => {
+  e.preventDefault(); if (gBusy) return; gErr(); const mail = !$('gateMail').hidden, b = $(mail ? 'gSend' : 'gGo'); gBusy = b.disabled = true;
+  try {
+    if (mail) { const v = $('gEmail').value.trim(); ask1 = (await C.start(v)).ask; try { localStorage.lmEmail = v; } catch { } $('gInfo').textContent = `If ${v} has access, a code is on its way. It works for 10 minutes. Check spam if you don't see it.`; $('gateMail').hidden = true; $('gateCode').hidden = false; $('gCode').value = ''; $('gCode').focus(); }
+    else { await C.verify(ask1, $('gCode').value); $('gate').hidden = true; if (!entered || document.body.dataset.view === 'home') { entered = true; goHome(); } else toast('Signed in. Your work is saving again.'); }
+  } catch (x) { gErr(x.message); if (!mail) { $('gCode').value = ''; $('gCode').focus(); } } gBusy = b.disabled = false;
+};
 const mb = new Uint8Array(512); setInterval(() => { if (!E.meter) return; E.meter.getByteTimeDomainData(mb); let p = 0; for (const v of mb) p = Math.max(p, Math.abs(v - 128)); $('meter').style.width = S.playing ? Math.min(100, Math.sqrt(p / 128) * 100) + '%' : 0; }, 80);
-addEventListener('visibilitychange', () => { if (document.hidden) K.saveNow(); });
+addEventListener('visibilitychange', () => { if (document.hidden) K.saveNow().then(C.pushNow); });
 try { if (localStorage.lmTheme) theme(localStorage.lmTheme); } catch { }
-navigator.storage?.persist?.(); goHome(); window.LM = { K, E, M, X, TL, A, S, add };
+navigator.storage?.persist?.(); C.whoami().then(() => { entered = true; goHome(); }).catch(e => { if (e.status !== 401) { gate(); gErr(e.message); } }); window.LM = { K, E, M, X, TL, A, S, C, add };

@@ -63,6 +63,7 @@ export async function saveNow() {
   if (!S.p.media.length && !S.p.clips.length) return;
   S.p.saved = Date.now();
   try { await store('projects', 'readwrite', s => s.put(JSON.parse(JSON.stringify(S.p)))); emit('saved', true); } catch (e) { console.warn(e); emit('saved', false); }
+  emit('savedlocal');
 }
 export const listProjects = async () => { try { return (await store('projects', 'readonly', s => s.getAll())).sort((a, b) => b.saved - a.saved); } catch { return []; } };
 export async function deleteProject(p) {

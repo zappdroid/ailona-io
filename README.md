@@ -50,7 +50,7 @@ Changes to `deploy/docker-compose.yml` itself (such as a new container) are the 
 
 ## LumaMotion
 
-`sites/lumamotion` is the video editor. Everything is edited on the visitor's device (WebGL preview, files kept in the browser's own storage). The server is used for two things: final renders and automatic captions.
+`sites/lumamotion` is the video editor. Editing happens on the device (WebGL preview). It is private: sign-in is by emailed code, sessions last 7 days, and videos and projects are stored on the VPS (Docker volume `motion-data`) so they open on any signed-in device.
 
 | File | Does |
 |---|---|
@@ -58,11 +58,14 @@ Changes to `deploy/docker-compose.yml` itself (such as a new container) are the 
 | `js/media.js` | importing, thumbnails, waveforms, silence detection, LUTs |
 | `js/engine.js` | preview, playback, text drawing |
 | `js/timeline.js` | the timeline canvas |
-| `js/export.js` | uploads, server render, captions, browser recording |
+| `js/cloud.js` | sign-in, background uploads, project sync |
+| `js/export.js` | server render, captions, browser recording |
 | `js/prompt.js` | reads typed requests (English and Spanish) into edit steps; `RUN` in `app.js` carries them out |
 | `js/app.js` | panels, inspector, shortcuts |
 
 `services/motion-api/render.py` repeats the rules in `core.js` (`layersAt`, `kfval`) and the shader in `engine.js`. Change them together, or exports stop matching the preview.
-Uploads and renders are deleted after 3 hours. One job runs at a time; each visitor can queue two.
+Finished renders are deleted after 3 hours; saved videos stay until their project is deleted. One job runs at a time.
+
+Two private settings live in the Hostinger project's environment, never in this repo: `LM_ALLOWED` (who may sign in, comma separated) and `LM_MAIL_TOKEN` (Hostinger Mail API token that sends the codes). Pass both again whenever the compose project is redeployed.
 
 After each start the service tests itself (a 1080p render and a spoken sentence). Results: https://lumamotion.ailona.io/api/motion/health

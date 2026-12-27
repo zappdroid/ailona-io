@@ -1,5 +1,7 @@
 // Importing files: thumbnails, waveforms, a small 16 kHz copy of the sound for the smart tools, and .cube LUTs.
-import { S, uid, store, emit, saveSoon, luts, end, gainAt, track } from './core.js?v=202612280016';
+import { S, uid, store, emit, saveSoon, luts, end, gainAt, track } from './core.js?v=202612280044';
+
+import * as C from './cloud.js?v=202612280044';
 
 export const files = {};                             // media id -> {url, blob, thumbs, peaks, pcm, img}
 const RATE = 16000;
@@ -9,7 +11,7 @@ export async function importFile(file) {
   if (ext === 'cube') {
     const L = parseCube(await file.text()); if (!L) throw Error(`${name} isn't a 3D .cube LUT`);
     luts[id] = L; const m = { id, name: name.replace(/\.cube$/i, ''), kind: 'lut', size: file.size };
-    await keep(id, file); S.p.media.push(m); saveSoon(); emit('media'); return m;
+    await keep(id, file); C.enqueue(m, file); S.p.media.push(m); saveSoon(); emit('media'); return m;
   }
   const url = URL.createObjectURL(file), m = { id, name, size: file.size, ext };
   try {
@@ -32,6 +34,8 @@ export async function importFile(file) {
   } catch (e) { URL.revokeObjectURL(url); throw e.message ? e : Error(`Couldn't open ${name}`); }
   S.p.media.push(m); emit('media');
   try { await keep(id, files[id].blob); } catch { emit('toast', 'Not enough browser storage to remember this file. Export before you close the tab.'); }
+  if (files[id].blob !== file) m.ext = 'png';
+  m.size = files[id].blob.size; C.enqueue(m, files[id].blob);
   if (m.kind !== 'image') readSound(id, m);
   saveSoon(); return m;
 }
@@ -44,9 +48,9 @@ export async function restore(p) {                   // reopen a saved project's
   for (const m of p.media) {
     if (files[m.id]) continue;
     const blob = await store('files', 'readonly', s => s.get(m.id)).catch(() => null);
-    if (!blob) { lost++; continue; }
-    if (m.kind === 'lut') { luts[m.id] = parseCube(await blob.text()); continue; }
-    files[m.id] = { url: URL.createObjectURL(blob), blob };
+    if (blob) C.enqueue(m, blob); else if (!C.isUp(m.id)) { lost++; continue; }          // not on this device: play it from the server
+    if (m.kind === 'lut') { luts[m.id] = parseCube(await (blob || await fetch(C.fileUrl(m.id))).text()); continue; }
+    files[m.id] = { url: blob ? URL.createObjectURL(blob) : C.fileUrl(m.id), blob };
     if (m.kind === 'image') files[m.id].img = await loadImage(files[m.id].url).catch(() => null);
     if (m.kind === 'video') makeThumbs(m.id, m);
     if (m.kind !== 'image') readSound(m.id, m);
@@ -77,9 +81,9 @@ let soundQ = Promise.resolve();
 function readSound(id, m) {
   files[id].sound = soundQ = soundQ.then(async () => {
     const f = files[id];
-    if (f.blob.size > 900e6) { f.noPcm = true; emit('toast', `${m.name} is large, so its waveform and smart tools are off. Editing and export still work.`); return; }
+    if ((f.blob?.size || m.size) > (f.blob ? 900e6 : 400e6)) { f.noPcm = true; emit('toast', `${m.name} is large, so its waveform and smart tools are off. Editing and export still work.`); return; }
     let buf;
-    try { buf = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await f.blob.arrayBuffer()); } catch { m.hasAudio = m.kind === 'audio'; f.noPcm = true; emit('media'); return; }
+    try { buf = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await (f.blob || await fetch(f.url)).arrayBuffer()); } catch { m.hasAudio = m.kind === 'audio'; f.noPcm = true; emit('media'); return; }
     const a = buf.getChannelData(0), b = buf.numberOfChannels > 1 ? buf.getChannelData(1) : a, pcm = new Int16Array(a.length), per = RATE / 100, peaks = new Uint8Array(Math.ceil(a.length / per));
     for (let i = 0; i < a.length; i++) { const v = Math.max(-1, Math.min(1, (a[i] + b[i]) / 2)); pcm[i] = v * 32767; const q = i / per | 0, u = Math.abs(v) * 255; if (u > peaks[q]) peaks[q] = u; }
     f.pcm = pcm; f.peaks = peaks; m.hasAudio = true; emit('media'); emit('draw');
