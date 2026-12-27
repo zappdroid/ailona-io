@@ -1,9 +1,9 @@
 // Talks to the ailona VPS: uploads, final renders, speech to text. Plus a real-time browser export as a backup.
-import { S, layersAt, cubeFor, colorKey, onTrack, total, mediaOf, end, commit, cuesFromWords, emit } from './core.js?v=202612280044';
-import { files, voiceMix, wav } from './media.js?v=202612280044';
-import * as E from './engine.js?v=202612280044';
+import { S, layersAt, cubeFor, colorKey, onTrack, total, mediaOf, end, commit, cuesFromWords, emit, trackGain } from './core.js?v=202612280101';
+import { files, voiceMix, wav } from './media.js?v=202612280101';
+import * as E from './engine.js?v=202612280101';
 
-import { call, post, ensure } from './cloud.js?v=202612280044';
+import { call, post, ensure } from './cloud.js?v=202612280101';
 
 const API = '/api/motion', onServer = new Map();
 export const health = () => call('/health').catch(() => null);
@@ -34,7 +34,7 @@ async function waitJob(id, prog, ctl) {
 const png = cv => new Promise(r => cv.toBlob(r, 'image/png'));
 export const outSize = short => { const k = short / Math.min(S.p.w, S.p.h), e = v => Math.round(v * k / 2) * 2; return [e(S.p.w), e(S.p.h)]; };
 
-export async function serverRender({ short, fps, quality, format, loud, captions }, prog, ctl) {
+export async function serverRender({ short, fps, quality, format, loud, captions, range }, prog, ctl) {
   const P = S.p, [w, h] = outSize(short), video = format !== 'mp3'; await E.fontsReady;
   const used = [...new Set(P.clips.filter(c => c.media && (video || c.kind !== 'image')).map(c => c.media))].map(id => P.media.find(m => m.id === id)), size = used.reduce((a, m) => a + (m.size || 0), 0) || 1, ids = {}; let done = 0;
   for (const m of used) { await Promise.race([ensure(m, files[m.id]?.blob, p => prog((done + p * m.size) / size * .4, 'Uploading your files')), new Promise((_, no) => { const k = setInterval(() => { if (ctl?.stop) { clearInterval(k); no(Object.assign(Error('Cancelled'), { cancelled: true })); } else if (ctl?.done) clearInterval(k); }, 300); })]); ids[m.id] = m.id; done += m.size || 0; }
@@ -42,7 +42,7 @@ export async function serverRender({ short, fps, quality, format, loud, captions
   for (const t of P.tracks) {
     const clips = [];
     for (const c of onTrack(t.id)) {
-      stopIf(ctl); const m = mediaOf(c), o = { kind: c.kind, start: c.start, dur: c.dur, in: c.in, speed: c.speed, p: c.p, kf: c.kf, flip: c.flip, crop: c.crop, blend: c.blend, tin: c.tin, tout: c.tout, fi: c.fi, fo: c.fo, clean: c.clean };
+      stopIf(ctl); const m = mediaOf(c), o = { kind: c.kind, start: c.start, dur: c.dur, in: c.in, speed: c.speed, p: { ...c.p, vol: c.p.vol * trackGain(c) }, kf: c.kf.vol ? { ...c.kf, vol: c.kf.vol.map(q => ({ t: q.t, v: q.v * trackGain(c) })) } : c.kf, flip: c.flip, crop: c.crop, blend: c.blend, tin: c.tin, tout: c.tout, fi: c.fi, fo: c.fo, clean: c.clean };
       if (c.kind === 'text') { if (!video) continue; E.drawTitle(g, w, h, c.text); Object.assign(o, { kind: 'image', sw: w, sh: h, media: await mediaId('t' + w + JSON.stringify(c.text), await png(cv), 'image', () => { }, ctl) }); }
       else if (c.kind === 'color') o.color = c.fill;
       else { if (c.kind === 'image' && !video) continue; o.media = ids[c.media]; if (m.w) { o.sw = m.w; o.sh = m.h; } if (c.key.on && c.kind === 'video') o.key = c.key; const k = video && c.kind !== 'audio' && colorKey(c); if (k) o.lut = lutIds[k] ||= await mediaId('l' + k, new Blob([cubeFor(c)]), 'lut', () => { }, ctl); }
@@ -50,11 +50,11 @@ export async function serverRender({ short, fps, quality, format, loud, captions
     }
     tracks.push({ audioOnly: t.type === 'a', hide: !!t.hide, mute: !!t.mute, clips });
   }
-  const spec = { w, h, fps, quality, format, loud, bg: P.bg, dur: total(), tracks };
+  const spec = { w, h, fps, quality, format, loud, bg: P.bg, from: range?.[0] || 0, dur: range ? range[1] - range[0] : total(), tracks };
   if (video && captions && P.captions.show && P.captions.cues.length) {
     const blobs = [], list = []; let off = 0, i = 0;
     for (const q of P.captions.cues) {
-      stopIf(ctl); prog(.4 + .05 * i++ / P.captions.cues.length, 'Drawing captions'); if (q.s >= spec.dur) continue;
+      stopIf(ctl); prog(.4 + .05 * i++ / P.captions.cues.length, 'Drawing captions'); if (q.s >= spec.from + spec.dur || q.e <= spec.from) continue;
       const cuts = [q.s, ...(P.captions.style.karaoke ? q.words.map(x => x.s).filter(t => t > q.s + .01 && t < q.e) : []), q.e];
       for (let k = 0; k + 1 < cuts.length; k++) { g.clearRect(0, 0, w, h); const [x0, y0, x1, y1] = E.drawCue(g, w, h, q, cuts[k] + .0001), c2 = document.createElement('canvas'); c2.width = Math.max(1, x1 - x0); c2.height = Math.max(1, y1 - y0); c2.getContext('2d').drawImage(cv, -x0, -y0); const b = await png(c2); blobs.push(b); list.push({ s: cuts[k], e: cuts[k + 1], x: x0, y: y0, o: off, n: b.size }); off += b.size; }
     }

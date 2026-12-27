@@ -142,6 +142,22 @@ export function extract(a, b) {
   C.cues = C.cues.filter(q => q.words.length && q.e - q.s > .02);
   S.p.markers = S.p.markers.map(mv);
 }
+const freeTracks = () => new Set(S.p.tracks.filter(t => !t.lock && !t.bed).map(t => t.id));
+// Lift: empty a time range but keep the gap
+export function lift(a, b) {
+  const free = freeTracks();
+  for (const t of [a, b]) for (const c of S.p.clips.slice()) if (free.has(c.track) && c.start < t - EPS && end(c) > t + EPS) splitClip(c, t);
+  S.p.clips = S.p.clips.filter(c => !(free.has(c.track) && c.start >= a - .01 && end(c) <= b + .01));
+}
+// Insert: open a gap at t and push everything after it along
+export function openGap(t, d) {
+  const free = freeTracks(), mv = x => x >= t - EPS ? x + d : x;
+  for (const c of S.p.clips.slice()) if (free.has(c.track) && c.start < t - EPS && end(c) > t + EPS) splitClip(c, t);
+  for (const c of S.p.clips) if (free.has(c.track)) c.start = mv(c.start);
+  for (const q of S.p.captions.cues) { q.s = mv(q.s); q.e = mv(q.e); q.words.forEach(w => { w.s = mv(w.s); w.e = mv(w.e); }); } S.p.markers = S.p.markers.map(mv);
+}
+export const marks = () => { const a = S.p.mi ?? 0, b = S.p.mo ?? total(); return (S.p.mi != null || S.p.mo != null) && b > a ? [a, b] : null; };
+export const trackGain = c => (track(c.track)?.vol ?? 1) * (S.p.mvol ?? 1);
 export function setSpeed(c, sp) { const src = c.dur * c.speed, k = c.speed / sp; c.speed = sp; c.dur = src / sp; for (const q in c.kf) c.kf[q].forEach(x => x.t *= k); }
 
 /* ---------- keyframes ---------- */
@@ -196,7 +212,7 @@ export function layersAt(t) {
   }
   return out;
 }
-export const gainAt = (c, lt) => lt < 0 || lt > c.dur ? 0 : kfval(c, 'vol', lt) * (c.fi ? Math.min(1, lt / c.fi) : 1) * (c.fo ? clamp((c.dur - lt) / c.fo, 0, 1) : 1);
+export const gainAt = (c, lt) => lt < 0 || lt > c.dur ? 0 : trackGain(c) * kfval(c, 'vol', lt) * (c.fi ? Math.min(1, lt / c.fi) : 1) * (c.fo ? clamp((c.dur - lt) / c.fo, 0, 1) : 1);
 export const srcTime = (c, lt) => c.in + lt * c.speed;
 
 /* ---------- colour ---------- */

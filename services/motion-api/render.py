@@ -36,7 +36,7 @@ def clean_spec(d, ready):
     W, H = int(num(d.get("w"), 64, 2560, 1280)) // 2 * 2, int(num(d.get("h"), 64, 2560, 720)) // 2 * 2
     if W * H > 2560 * 1440: raise SpecError("That size is too big for the server")
     s = dict(w=W, h=H, fps=int(num(d.get("fps"), 10, 60, 30)), quality=d.get("quality") if d.get("quality") in ("small", "good", "best") else "good",
-             format="mp3" if d.get("format") == "mp3" else "mp4", loud=bool(d.get("loud")), dur=num(d.get("dur"), 0, 1e6, 0), tracks=[], captions=[], pack=None)
+             format="mp3" if d.get("format") == "mp3" else "mp4", loud=bool(d.get("loud")), dur=num(d.get("dur"), 0, 1e6, 0), t0=num(d.get("from"), 0, 1e6, 0), tracks=[], captions=[], pack=None)
     bg = str(d.get("bg") or "#000000")
     s["bg"] = hex_rgb(bg)
     if s["dur"] < .04: raise SpecError("The timeline is empty")
@@ -252,7 +252,7 @@ def paint(out, tr, t, fps, frames_for):
 
 
 def mix_audio(s, infos, tmp, tick):
-    n = int(s["dur"] * SR) + 1
+    n = int((s["t0"] + s["dur"]) * SR) + 1
     path = os.path.join(tmp, "mix.f32")
     mix = np.memmap(path, np.float32, "w+", shape=(n, 2))
     todo = [c for tr in s["tracks"] if tr["audio"] for c in tr["clips"] if c["kind"] in ("video", "audio") and infos[c["path"]]["audio"]]
@@ -313,7 +313,7 @@ def run(job, tmp):
     def tick(p): job["progress"] = p * .08; check()
     mix, has_audio = mix_audio(s, infos, tmp, tick)
     af = "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000" if s["loud"] and has_audio else "alimiter=limit=0.97:level=disabled"
-    audio_in = ["-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", mix]
+    audio_in = ["-ss", f"{s['t0']:.6f}", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", mix]
     if s["format"] == "mp3":
         job["stage"] = "Saving MP3"
         out = os.path.join(tmp, "out.mp3")
@@ -346,7 +346,7 @@ def run(job, tmp):
             return fr
         for n in range(total):
             if n % 10 == 0: check(); job["progress"] = .08 + .91 * n / total
-            t = n / fps
+            t = s["t0"] + n / fps
             img = base.copy()
             for tr in s["tracks"]:
                 if tr["video"]:

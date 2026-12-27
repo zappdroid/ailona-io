@@ -11,9 +11,9 @@
 <meta property="og:type" content="website"><meta property="og:site_name" content="ailona.io">
 <meta property="og:title" content="LumaMotion — video editor in your browser"><meta property="og:description" content="Cut, trim, keyframe, grade, caption and score video on a real multi-track timeline."><meta property="og:url" content="https://lumamotion.ailona.io/">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="/_shared/nav.css?v=202612280044">
-<script src="/_shared/nav.js?v=202612280044" defer></script>
-<link rel="stylesheet" href="css/app.css?v=202612280044">
+<link rel="stylesheet" href="/_shared/nav.css?v=202612280101">
+<script src="/_shared/nav.js?v=202612280101" defer></script>
+<link rel="stylesheet" href="css/app.css?v=202612280101">
 </head>
 <body data-view="home">
 
@@ -40,67 +40,77 @@
   <footer class="h-foot"><a href="https://ailona.io/projects/">← All ailona.io tools</a><span>LumaMotion beta</span></footer>
 </section>
 
-<section id="editor" aria-label="Video editor">
+<section id="editor" aria-label="Video editor" data-mid="source">
   <header class="topbar">
     <div data-ailona-nav data-compact></div>
     <button class="mark" data-act="home" title="All projects">LUMA<i>•</i>MOTION</button>
     <input id="docName" class="docname" spellcheck="false" aria-label="Project name" maxlength="80">
     <span id="saveState" class="muted small hide-m"></span>
     <div class="grow"></div>
+    <label class="ws hide-m">Workspace <select id="workspace"><option value="edit">Editing</option><option value="effects">Effects</option><option value="color">Colour</option><option value="audio">Audio</option><option value="captions">Captions</option></select></label>
     <button class="ib" data-act="undo" data-icon="undo" title="Undo (Ctrl+Z)"></button>
     <button class="ib" data-act="redo" data-icon="redo" title="Redo (Ctrl+Shift+Z)"></button>
     <button class="ib hide-m" data-act="keys" data-icon="keyboard" title="Keyboard shortcuts"></button>
     <button class="ib hide-m" data-act="theme" data-icon="moon" title="Light or dark"></button>
     <button class="primary sm" data-act="export"><span data-icon="download" data-size="16"></span>Export</button>
   </header>
-  <nav class="rail" id="rail" aria-label="Panels"></nav>
+  <nav class="rail" id="rail" aria-label="Project panels"></nav>
+  <nav class="tabs midtabs" id="midtabs" aria-label="Source panels"><button data-mid="source">Source: <span id="srcName">no clip</span></button><button data-mid="insp">Effect Controls</button><button data-mid="mixer">Audio Mixer</button></nav>
+  <div class="tabs protabs"><button class="on" data-act="focusprog">Program: <span id="progName"></span></button></div>
   <aside class="panel" id="panel"><div class="sheet-bar"><b id="panelTitle"></b><button class="ib" data-act="closesheet" data-icon="x" aria-label="Close"></button></div><div id="panelBody"></div></aside>
-  <main class="stage">
+  <section class="source" id="source" aria-label="Source monitor">
+    <div class="sview" id="sview"><p class="hint">Double-click a file in Project to preview it here</p></div>
+    <div class="tcrow"><span class="tc" id="stc">00:00:00:00</span><span class="grow"></span><span class="tc muted" id="stcAll">00:00:00:00</span></div>
+    <div class="scrub" id="sscrub"><i class="rng"></i><i class="ph"></i></div>
+    <div class="monbar"><button class="ib" data-src="in" data-icon="mkin" title="Mark in (I)"></button><button class="ib" data-src="out" data-icon="mkout" title="Mark out (O)"></button><button class="ib" data-src="goin" data-icon="goin" title="Go to in"></button><button class="ib" data-src="back" data-icon="prev" title="Back one frame (←)"></button><button class="ib" data-src="play" id="splay" data-icon="play" title="Play (Space)"></button><button class="ib" data-src="fwd" data-icon="next" title="Forward one frame (→)"></button><button class="ib" data-src="goout" data-icon="goout" title="Go to out"></button><i class="sep"></i><button class="ib" data-src="insert" data-icon="insert" title="Insert at the playhead and push the rest along (,)"></button><button class="ib" data-src="over" data-icon="over" title="Overwrite at the playhead (.)"></button></div>
+  </section>
+  <section class="mixer" id="mixer" aria-label="Audio mixer"></section>
+  <main class="stage" id="stage">
     <div class="view" id="view"><canvas id="gl"></canvas><div id="over"></div><p id="hint" class="hint">Add a clip to start</p></div>
-    <div class="transport">
-      <span class="tc" id="tc">00:00:00:00</span><span class="tc muted hide-m" id="tcAll"></span>
-      <div class="grow"></div>
-      <button class="ib" data-act="tostart" data-icon="start" title="Go to start (Home)"></button>
-      <button class="ib hide-m" data-act="back" data-icon="prev" title="Back one frame (←)"></button>
-      <button class="playb" data-act="play" id="playb" data-icon="play" title="Play (Space)"></button>
-      <button class="ib hide-m" data-act="fwd" data-icon="next" title="Forward one frame (→)"></button>
-      <button class="ib" data-act="toend" data-icon="tail" title="Go to end (End)"></button>
-      <div class="grow"></div>
-      <span class="meter hide-m" aria-hidden="true"><i id="meter"></i></span>
-      <select id="aspect" aria-label="Frame shape"></select>
-      <button class="ib" data-act="full" data-icon="full" title="Full screen (F)"></button>
+    <div class="tcrow hide-m"><span class="tc" id="ptc">00:00:00:00</span><span class="grow"></span><select id="res" aria-label="Preview quality" title="Preview quality"><option value="1920">Full</option><option value="1280" selected>1/2</option><option value="640">1/4</option></select><select id="aspect" aria-label="Frame shape"></select><span class="tc muted" id="ptcAll"></span></div>
+    <div class="scrub hide-m" id="pscrub"><i class="rng"></i><i class="ph"></i></div>
+    <div class="monbar hide-m"><button class="ib" data-act="marker" data-icon="marker" title="Add or remove a marker (M)"></button><button class="ib" data-act="markin" data-icon="mkin" title="Mark in (I)"></button><button class="ib" data-act="markout" data-icon="mkout" title="Mark out (O)"></button><button class="ib" data-act="goin" data-icon="goin" title="Go to in (Shift+I)"></button><button class="ib" data-act="back" data-icon="prev" title="Back one frame (←)"></button><button class="ib playbtn" data-act="play" data-icon="play" title="Play (Space)"></button><button class="ib" data-act="fwd" data-icon="next" title="Forward one frame (→)"></button><button class="ib" data-act="goout" data-icon="goout" title="Go to out (Shift+O)"></button><i class="sep"></i><button class="ib" data-act="lift" data-icon="lift" title="Lift: remove in to out, leave the gap (;)"></button><button class="ib" data-act="extract" data-icon="extract" title="Extract: remove in to out, close the gap (')"></button><button class="ib" data-act="frame" data-icon="camera" title="Save this frame as a picture"></button><button class="ib" data-act="full" data-icon="full" title="Full screen (F)"></button></div>
+    <div class="transport only-m">
+      <span class="tc" id="tc">00:00:00:00</span><div class="grow"></div>
+      <button class="ib" data-act="tostart" data-icon="start" title="Go to start"></button><button class="playb playbtn" data-act="play" data-icon="play" title="Play"></button><button class="ib" data-act="toend" data-icon="tail" title="Go to end"></button>
+      <div class="grow"></div><select id="aspectM" aria-label="Frame shape"></select><button class="ib" data-act="full" data-icon="full" title="Full screen"></button>
     </div>
   </main>
   <aside class="inspector" id="inspector"><div class="sheet-bar"><b>Edit clip</b><button class="ib" data-act="closesheet" data-icon="x" aria-label="Close"></button></div><div id="inspBody"></div></aside>
-  <section class="tl" aria-label="Timeline">
+  <i class="vgrip g1" data-g="1" aria-hidden="true"></i><i class="vgrip g2" data-g="2" aria-hidden="true"></i>
+  <section class="tl" id="tlSec" aria-label="Timeline">
     <div class="grip" id="grip" aria-hidden="true"></div>
-    <form class="ask" id="ask" autocomplete="off">
-      <span data-icon="magic" data-size="18"></span>
-      <input type="text" id="askIn" enterkeyhint="go" maxlength="600" aria-label="Tell LumaMotion what to edit" placeholder="Tell it what to edit: cut the silences, add captions">
-      <button class="primary sm" id="askGo">Edit</button>
-      <div id="askTips" class="tips" hidden></div>
-    </form>
-    <div class="tools">
-      <button class="ib" data-act="t-select" data-icon="cursor" title="Select (V)"></button>
-      <button class="ib" data-act="t-razor" data-icon="razor" title="Razor (C)"></button>
-      <i class="sep"></i>
-      <button class="ib" data-act="split" data-icon="split" title="Split at playhead (S or Ctrl+K)"></button>
-      <button class="ib" data-act="qtrim" data-icon="trimin" title="Cut everything before the playhead, close the gap (Q)"></button>
-      <button class="ib" data-act="wtrim" data-icon="trimout" title="Cut everything after the playhead, close the gap (W)"></button>
-      <button class="ib" data-act="del" data-icon="trash" title="Delete (Del)"></button>
-      <button class="ib" data-act="ripple" data-icon="ripple" title="Delete and close the gap (Shift+Del)"></button>
-      <i class="sep"></i>
-      <button class="ib" data-act="snap" data-icon="magnet" title="Snapping (N)"></button>
-      <button class="ib" data-act="marker" data-icon="marker" title="Add or remove a marker (M)"></button>
-      <button class="ib only-m" data-act="insp" data-icon="sliders" title="Edit clip"></button>
-      <div class="grow"></div>
-      <button class="ib hide-m" data-act="addtrack" data-icon="addtrack" title="Add a track"></button>
-      <button class="ib hide-m" data-act="zoomout" data-icon="minus" title="Zoom out (−)"></button>
-      <input type="range" id="zoom" class="hide-m" min="0" max="100" aria-label="Timeline zoom">
-      <button class="ib hide-m" data-act="zoomin" data-icon="plus" title="Zoom in (+)"></button>
-      <button class="ib" data-act="fit" data-icon="fit" title="Show the whole edit (\)"></button>
+    <div class="toolbox" id="toolbox" role="toolbar" aria-label="Editing tools" aria-orientation="vertical"></div>
+    <div class="tlmain">
+      <form class="ask" id="ask" autocomplete="off">
+        <span data-icon="magic" data-size="18"></span>
+        <input type="text" id="askIn" enterkeyhint="go" maxlength="600" aria-label="Tell LumaMotion what to edit" placeholder="Tell it what to edit: cut the silences, add captions">
+        <button class="primary sm" id="askGo">Edit</button>
+        <div id="askTips" class="tips" hidden></div>
+      </form>
+      <div class="tools">
+        <span class="tc hide-m" id="tltc">00:00:00:00</span><i class="sep hide-m"></i>
+        <button class="ib only-m" data-tool="select" data-icon="cursor" title="Select"></button>
+        <button class="ib only-m" data-tool="razor" data-icon="razor" title="Razor"></button>
+        <button class="ib" data-act="snap" data-icon="magnet" title="Snapping (S)"></button>
+        <button class="ib" data-act="marker" data-icon="marker" title="Add or remove a marker (M)"></button>
+        <i class="sep"></i>
+        <button class="ib" data-act="split" data-icon="split" title="Split at playhead (Ctrl+K)"></button>
+        <button class="ib" data-act="qtrim" data-icon="trimin" title="Cut everything before the playhead, close the gap (Q)"></button>
+        <button class="ib" data-act="wtrim" data-icon="trimout" title="Cut everything after the playhead, close the gap (W)"></button>
+        <button class="ib" data-act="del" data-icon="trash" title="Delete (Del)"></button>
+        <button class="ib" data-act="ripple" data-icon="ripple" title="Delete and close the gap (Shift+Del)"></button>
+        <button class="ib only-m" data-act="insp" data-icon="sliders" title="Edit clip"></button>
+        <div class="grow"></div>
+        <button class="ib hide-m" data-act="addtrack" data-icon="addtrack" title="Add a track"></button>
+        <button class="ib hide-m" data-act="zoomout" data-icon="minus" title="Zoom out (−)"></button>
+        <input type="range" id="zoom" class="hide-m" min="0" max="100" aria-label="Timeline zoom">
+        <button class="ib hide-m" data-act="zoomin" data-icon="plus" title="Zoom in (+)"></button>
+        <button class="ib" data-act="fit" data-icon="fit" title="Show the whole edit (\)"></button>
+      </div>
+      <div class="tlwrap"><canvas id="tl" tabindex="0" aria-label="Timeline. Use the arrow keys to move the playhead."></canvas></div>
     </div>
-    <div class="tlwrap"><canvas id="tl" tabindex="0" aria-label="Timeline. Use the arrow keys to move the playhead."></canvas></div>
+    <canvas class="meters" id="meters" width="52" aria-hidden="true"></canvas>
   </section>
 </section>
 
@@ -109,6 +119,6 @@
 <dialog id="dlg"></dialog>
 <div id="menu" class="menu" hidden role="menu"></div>
 <div id="toasts" aria-live="polite"></div>
-<script type="module" src="js/app.js?v=202612280044"></script>
+<script type="module" src="js/app.js?v=202612280101"></script>
 </body>
 </html>

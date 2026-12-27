@@ -1,7 +1,7 @@
 // The timeline: one canvas with its own hit testing. Mouse, touch and pinch.
-import { S, on, emit, commit, clip, end, track, onTrack, selected, locked, total, snapF, clamp, splitClip, trimStart, overwrite, maxDur, mediaOf, cueText, fmt, EPS } from './core.js?v=202612280044';
-import { files } from './media.js?v=202612280044';
-import { seek, refresh } from './engine.js?v=202612280044';
+import { S, on, emit, commit, clip, end, track, onTrack, selected, locked, total, snapF, clamp, splitClip, trimStart, overwrite, maxDur, setSpeed, marks, mediaOf, cueText, fmt, EPS } from './core.js?v=202612280101';
+import { files } from './media.js?v=202612280101';
+import { seek, refresh } from './engine.js?v=202612280101';
 
 let cv, g, W = 0, H = 0, dpr = 1, C = {}, drag = null, hover = null, snapLine = null, ghost = null;
 const RULER = 26, CAP = 26, coarse = matchMedia('(pointer: coarse)').matches;
@@ -28,7 +28,7 @@ export function initTimeline(canvas) {
   document.fonts.ready.then(theme); theme();
 }
 export function theme() { const s = getComputedStyle(document.documentElement); for (const k of ['text', 'muted', 'line', 'line2', 'accent', 'tl', 'row', 'rowa', 'head']) C[k] = s.getPropertyValue('--' + k).trim(); paint(); }
-function size() { const b = cv.parentElement.getBoundingClientRect(); dpr = Math.min(3, devicePixelRatio || 1); W = b.width; H = b.height; HEAD = W < 600 ? 62 : 92; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px'; paint(); }
+function size() { const b = cv.parentElement.getBoundingClientRect(); dpr = Math.min(3, devicePixelRatio || 1); W = b.width; H = b.height; HEAD = W < 600 ? 62 : 104; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px'; paint(); }
 export function follow() { const x = X(S.t); if (S.playing && x > W - 40) S.sx += x - HEAD - 40; if (!S.playing && !drag && (x < HEAD || x > W)) S.sx = Math.max(0, S.t * S.px - (W - HEAD) / 2); }
 export function zoom(px, ax = X(S.t)) { if (ax < HEAD || ax > W) ax = HEAD + (W - HEAD) / 2; const t = T(ax); S.px = clamp(px, 1.5, 600); S.sx = Math.max(0, t * S.px - (ax - HEAD)); emit('zoom'); paint(); }
 export function fitAll() { S.sx = 0; S.px = clamp((W - HEAD - 40) / Math.max(1, total()), 1.5, 200); emit('zoom'); paint(); }
@@ -92,7 +92,7 @@ function header(r) {
   g.fillStyle = C.head; g.fillRect(0, r.y, HEAD - 3, r.h); g.fillStyle = C.text; g.textAlign = 'left'; g.font = '600 11px "Space Grotesk", system-ui';
   if (r.cap) { g.fillText(HEAD < 80 ? 'CC' : 'Captions', 8, r.y + r.h / 2); return; }
   const t = r.t, small = HEAD < 80; g.save(); g.beginPath(); g.rect(0, r.y, HEAD - 4, r.h); g.clip(); g.fillText(small ? t.name.slice(0, 5) : t.name, 8, small ? r.y + 13 : r.y + r.h / 2); g.restore();
-  const y = small ? r.y + r.h - 14 : r.y + r.h / 2, bx = small ? [14, 40] : [52, 74];
+  const y = small ? r.y + r.h - 14 : r.y + r.h / 2, bx = small ? [14, 40] : [64, 86];
   icon(t.type === 'v' ? 'eye' : 'spk', bx[0], y, t.type === 'v' ? t.hide : t.mute); icon('lock', bx[1], y, !t.lock, t.lock);
 }
 function icon(k, x, y, off, hot) {
@@ -107,6 +107,7 @@ function ruler() {
   const f = S.p.fps, step = [1 / f, 5 / f, 10 / f, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find(s => s * S.px > 76) || 1200;
   g.save(); g.beginPath(); g.rect(HEAD, 0, W, RULER); g.clip(); g.font = '400 10px "Space Grotesk", system-ui'; g.textAlign = 'left';
   for (let i = Math.max(0, Math.floor(T(HEAD) / step)); X(i * step) < W; i++) { const x = X(i * step); g.fillStyle = C.muted; g.fillRect(x, 14, 1, 12); g.fillText(step < 1 ? fmt(i * step).slice(3) : fmt(i * step).slice(i * step >= 3600 ? 0 : 3, 8), x + 4, 11); g.fillStyle = C.line2; for (let k = 1; k < 5; k++) g.fillRect(x + k * step * S.px / 5, 20, 1, 6); }
+  const mk = marks(); if (mk) { g.fillStyle = 'rgba(95,246,236,.22)'; g.fillRect(X(mk[0]), 0, (mk[1] - mk[0]) * S.px, RULER); g.fillStyle = C.accent; if (S.p.mi != null) g.fillRect(X(mk[0]), 0, 2, RULER); if (S.p.mo != null) g.fillRect(X(mk[1]) - 2, 0, 2, RULER); }
   for (const m of S.p.markers) { const x = X(m); g.fillStyle = '#7bd88f'; g.beginPath(); g.moveTo(x - 4, 14); g.lineTo(x + 4, 14); g.lineTo(x + 4, 20); g.lineTo(x, 25); g.lineTo(x - 4, 20); g.fill(); } g.restore();
 }
 
@@ -124,13 +125,24 @@ function down(e) {
   if (e.button === 2) return; cv.setPointerCapture(e.pointerId); const p = pos(e); pts.set(e.pointerId, p); document.activeElement?.blur?.();
   if (pts.size === 2) { cancel(); const [a, b] = [...pts.values()]; pinch = { d: Math.max(20, Math.abs(a.x - b.x)), px: S.px }; return; }
   const touch = e.pointerType === 'touch';
-  if (p.x < HEAD) { const r = rowAt(p.y); if (r?.t) { const lk = HEAD < 80 ? p.x > 27 && p.y > r.y + r.h - 28 : p.x > 63, vis = HEAD < 80 ? p.x <= 27 && p.y > r.y + r.h - 28 : p.x > 41; if (lk) r.t.lock = !r.t.lock; else if (vis) r.t[r.t.type === 'v' ? 'hide' : 'mute'] = !r.t[r.t.type === 'v' ? 'hide' : 'mute']; commit(); refresh(); } return; }
+  if (p.x < HEAD) { const r = rowAt(p.y); if (r?.t) { const lk = HEAD < 80 ? p.x > 27 && p.y > r.y + r.h - 28 : p.x > 75, vis = HEAD < 80 ? p.x <= 27 && p.y > r.y + r.h - 28 : p.x > 53; if (lk) r.t.lock = !r.t.lock; else if (vis) r.t[r.t.type === 'v' ? 'hide' : 'mute'] = !r.t[r.t.type === 'v' ? 'hide' : 'mute']; commit(); refresh(); } return; }
   if (p.y < RULER || Math.abs(p.x - X(S.t)) < (touch ? 9 : 0)) { drag = { kind: 'scrub' }; seek(snapF(Math.max(0, T(p.x)))); return; }
   const h = hit(e);
   if (e.button === 1) { drag = { kind: 'pan', x: p.x, y: p.y, sx: S.sx, sy: S.sy }; return; }
   if (h?.cue) { S.cueSel = h.cue.id; S.sel.clear(); seek(h.cue.s + .001); emit('select'); emit('cue', h.cue); return; }
   S.cueSel = null;
   if (S.tool === 'razor' && h?.c) { splitAt(h.c, snapF(T(p.x))); return; }
+  if (S.tool === 'hand') { drag = { kind: 'pan', x: p.x, y: p.y, sx: S.sx, sy: S.sy }; cv.style.cursor = 'grabbing'; return; }
+  if (S.tool === 'zoom') { zoom(S.px * (e.altKey ? 1 / 1.6 : 1.6), p.x); return; }
+  if (S.tool === 'track' && h?.r) { const t0 = h.c ? h.c.start : T(p.x), L = S.p.clips.filter(c => (e.shiftKey || c.track === h.r.t.id) && c.start >= t0 - EPS && !locked(c)); S.sel = new Set(L.map(c => c.id)); emit('select'); if (L.length && h.c) drag = { kind: 'move', x: p.x, y: p.y, c: h.c, row: h.r.t, ids: new Set(S.sel), orig: L.map(c => ({ c, o: copy(c) })), moved: false }; return; }
+  if (['rippleedit', 'roll', 'rate', 'slip', 'slide'].includes(S.tool) && h?.c) {
+    const c = h.c, all = onTrack(c.track), i = all.indexOf(c), left = p.x < (X(c.start) + X(end(c))) / 2; S.sel = new Set([c.id]); emit('select'); if (locked(c)) return;
+    const prev = all[i - 1] && Math.abs(end(all[i - 1]) - c.start) < .02 ? all[i - 1] : null, next = all[i + 1] && Math.abs(all[i + 1].start - end(c)) < .02 ? all[i + 1] : null;
+    if (S.tool === 'roll' && !(left ? prev : next)) return emit('toast', 'Rolling edit needs two clips that touch. Grab the cut between them.');
+    if (S.tool === 'slide' && !(prev && next)) return emit('toast', 'Slide needs a clip with another clip touching on each side');
+    if ((S.tool === 'slip' || S.tool === 'rate') && c.kind !== 'video' && c.kind !== 'audio') return emit('toast', 'That tool works on video and sound clips');
+    drag = { kind: 'tool', tool: S.tool, edge: left ? 'l' : 'r', x: p.x, y: p.y, c, prev, next, ids: new Set([c.id]), after: all.slice(i + 1), orig: all.map(c => ({ c, o: copy(c) })), moved: false }; return;
+  }
   if (!h?.c) { drag = touch ? { kind: 'pan', x: p.x, y: p.y, sx: S.sx, sy: S.sy, tap: true } : { kind: 'marquee', x0: p.x, y0: p.y, add: e.shiftKey ? new Set(S.sel) : null }; if (!e.shiftKey && !touch) { S.sel.clear(); emit('select'); } return; }
   const was = S.sel.has(h.c.id);
   if (touch && !was) { drag = { kind: 'pan', x: p.x, y: p.y, sx: S.sx, sy: S.sy, tap: true, c: h.c }; return; }
@@ -139,6 +151,19 @@ function down(e) {
   const own = h.edge ? [h.c] : selected().filter(c => !locked(c));
   drag = { kind: h.edge ? 'trim' : 'move', edge: h.edge, x: p.x, y: p.y, c: h.c, row: h.r.t, ids: new Set(own.map(c => c.id)), orig: own.map(c => ({ c, o: JSON.parse(JSON.stringify(c)) })), moved: false };
 }
+const copy = c => JSON.parse(JSON.stringify(c)), timedC = c => c.kind === 'video' || c.kind === 'audio';
+const headroom = c => timedC(c) ? c.in / c.speed : Infinity, tailroom = c => maxDur(c) - c.dur;       // unused footage before and after a clip
+function toolMove(d) {
+  const { tool, edge, c, prev, next, after } = drag, min = 1 / S.p.fps, lim = (v, a, b) => clamp(snapF(v), a, Math.max(a, b));
+  const s = tool === 'slip' ? null : snapTo([(edge === 'l' && tool !== 'slide' ? c.start : tool === 'slide' ? c.start : end(c)) + d], new Set([c.id, prev?.id, next?.id].filter(Boolean))); if (s) { d += s.d; snapLine = s.q; }
+  if (tool === 'rippleedit') {
+    let k; if (edge === 'r') { d = lim(d, min - c.dur, tailroom(c)); c.dur += d; k = d; } else { d = lim(d, -headroom(c), c.dur - min); const st = c.start; trimStart(c, d); c.start = st; k = -d; }
+    after.forEach(x => x.start += k); snapLine = null; seekSoft(edge === 'r' ? end(c) - min : c.start);
+  } else if (tool === 'roll') { const a = edge === 'l' ? prev : c, b = edge === 'l' ? c : next; d = lim(d, Math.max(min - a.dur, -headroom(b)), Math.min(tailroom(a), b.dur - min)); a.dur += d; trimStart(b, d); seekSoft(b.start); }
+  else if (tool === 'slide') { d = lim(d, Math.max(min - prev.dur, -headroom(next)), Math.min(tailroom(prev), next.dur - min)); prev.dur += d; c.start += d; trimStart(next, d); seekSoft(c.start); }
+  else if (tool === 'slip') { const m = mediaOf(c); c.in = clamp(c.in - d * c.speed, 0, Math.max(0, (m?.dur || 0) - c.dur * c.speed)); seekSoft(clamp(S.t, c.start, end(c) - min)); }
+  else if (tool === 'rate') { const e0 = end(c), others = onTrack(c.track).filter(x => x !== c), lo = Math.max(0, ...others.filter(x => end(x) <= c.start + EPS).map(end)), hi = Math.min(Infinity, ...others.filter(x => x.start >= e0 - EPS).map(x => x.start)), src = c.dur * c.speed; const dur = clamp(snapF(edge === 'r' ? c.dur + d : c.dur - d), Math.max(min, src / 8), Math.min(src / .1, edge === 'r' ? hi - c.start : e0 - lo)); setSpeed(c, src / dur); if (edge === 'l') c.start = e0 - c.dur; }
+}
 function snapTo(ts, skip) {                          // nearest edge, playhead or marker
   if (!S.snap) return null; const lim = 9 / S.px, c = [0, S.t, ...S.p.markers]; for (const k of S.p.clips) if (!skip.has(k.id)) c.push(k.start, end(k)); let best = null;
   for (const t of ts) for (const q of c) { const d = q - t; if (Math.abs(d) < lim && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, q }; } return best;
@@ -146,13 +171,14 @@ function snapTo(ts, skip) {                          // nearest edge, playhead o
 function move(e) {
   const p = pos(e); hover = p; if (pts.has(e.pointerId)) pts.set(e.pointerId, p);
   if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; zoom(pinch.px * Math.max(20, Math.abs(a.x - b.x)) / pinch.d, (a.x + b.x) / 2); return; }
-  if (!drag) { const h = hit(e); cv.style.cursor = p.y < RULER ? 'ew-resize' : S.tool === 'razor' ? 'crosshair' : h?.edge ? 'col-resize' : h?.c ? 'grab' : 'default'; if (S.tool === 'razor') paint(); return; }
+  if (!drag) { const h = hit(e); cv.style.cursor = p.y < RULER ? 'ew-resize' : S.tool === 'razor' ? 'crosshair' : S.tool === 'hand' ? 'grab' : S.tool === 'zoom' ? (e.altKey ? 'zoom-out' : 'zoom-in') : S.tool === 'track' ? 'e-resize' : S.tool !== 'select' ? (h?.c ? S.tool === 'slip' || S.tool === 'slide' ? 'ew-resize' : 'col-resize' : 'default') : h?.edge ? 'col-resize' : h?.c ? 'grab' : 'default'; if (S.tool === 'razor') paint(); return; }
   if (drag.kind === 'scrub') { if (p.x > W - 20) S.sx += 12; if (p.x < HEAD + 10) S.sx -= 12; seek(snapF(Math.max(0, T(p.x)))); return; }
   if (drag.kind === 'pan') { if (Math.hypot(p.x - drag.x, p.y - drag.y) > 6) drag.tap = false; if (!drag.tap) { S.sx = drag.sx - (p.x - drag.x); S.sy = drag.sy - (p.y - drag.y); paint(); } return; }
   if (drag.kind === 'marquee') { drag.x1 = p.x; drag.y1 = p.y; const a = T(Math.min(drag.x0, p.x)), b = T(Math.max(drag.x0, p.x)), y0 = Math.min(drag.y0, p.y), y1 = Math.max(drag.y0, p.y); S.sel = new Set(drag.add || []); for (const r of rows()) if (r.t && r.y < y1 && r.y + r.h > y0) for (const c of onTrack(r.t.id)) if (c.start < b && end(c) > a) S.sel.add(c.id); emit('select'); return; }
   if (!drag.moved && Math.hypot(p.x - drag.x, p.y - drag.y) < 4) return; drag.moved = true; cv.style.cursor = drag.kind === 'move' ? 'grabbing' : 'col-resize';
   let d = (p.x - drag.x) / S.px; for (const { c, o } of drag.orig) Object.assign(c, JSON.parse(JSON.stringify(o))); snapLine = null;
-  if (drag.kind === 'trim') {
+  if (drag.kind === 'tool') toolMove(d);
+  else if (drag.kind === 'trim') {
     const c = drag.c, o = drag.orig[0].o, min = 1 / S.p.fps, timed = c.kind === 'video' || c.kind === 'audio', others = onTrack(c.track).filter(x => x !== c), s = snapTo([(drag.edge === 'l' ? o.start : end(o)) + d], drag.ids); if (s) { d += s.d; snapLine = s.q; }
     if (drag.edge === 'l') { const prev = Math.max(0, ...others.filter(x => end(x) <= o.start + EPS).map(end)); d = clamp(snapF(o.start + d) - o.start, Math.max(prev - o.start, timed ? -o.in / o.speed : -Infinity), o.dur - min); trimStart(c, d); seekSoft(c.start); }
     else { const nx = Math.min(Infinity, ...others.filter(x => x.start >= end(o) - EPS).map(x => x.start)); c.dur = clamp(snapF(end(o) + d) - o.start, min, Math.min(nx - o.start, maxDur(o))); seekSoft(end(c) - min); }

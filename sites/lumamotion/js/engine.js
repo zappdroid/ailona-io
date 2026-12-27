@@ -1,6 +1,6 @@
 // Preview: WebGL compositor, playback clock, sound, and text drawing (also used to make the export's text images).
-import { S, on, emit, layersAt, gainAt, srcTime, end, mediaOf, track, cubeFor, colorKey, total, extension, onTrack, clamp } from './core.js?v=202612280044';
-import { files } from './media.js?v=202612280044';
+import { S, on, emit, layersAt, gainAt, srcTime, end, mediaOf, track, cubeFor, colorKey, total, extension, onTrack, clamp } from './core.js?v=202612280101';
+import { files } from './media.js?v=202612280101';
 
 export const FONTS = { 'Space Grotesk': [400, 600], Montserrat: [400, 700, 900], Poppins: [400, 700], Anton: [400], 'Bebas Neue': [400], 'Playfair Display': [400, 700], Caveat: [400, 700] };
 export const fontsReady = Promise.all(Object.entries(FONTS).flatMap(([f, ws]) => ws.map(w => document.fonts.load(`${w} 40px "${f}"`).catch(() => 0))));
@@ -70,6 +70,7 @@ export function initGL(canvas) {
   sizeCanvas(); return true;
 }
 export let previewMax = 1280;
+export function setPreview(m) { previewMax = m; sizeCanvas(); refresh(); }
 export function sizeCanvas(max = previewMax) { const k = Math.min(1, max / Math.max(S.p.w, S.p.h)); cv.width = Math.round(S.p.w * k); cv.height = Math.round(S.p.h * k); }
 export const canvas = () => cv;
 function texFor(id, src, ver, premult) {
@@ -145,9 +146,9 @@ export function render() {
 
 /* ---------- playback ---------- */
 const els = new Map(); let ac, master, t0 = 0, at = 0, rate = 1;
-export let meter = null;
+export let meter = null, meters = null;
 export function audio() {
-  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' }); master = ac.createGain(); const lim = ac.createDynamicsCompressor(); lim.threshold.value = -3; lim.ratio.value = 20; lim.attack.value = .002; lim.knee.value = 0; master.connect(lim); lim.connect(ac.destination); meter = ac.createAnalyser(); meter.fftSize = 512; lim.connect(meter); audio.out = lim; for (const e of els.values()) wire(e); }
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' }); master = ac.createGain(); const lim = ac.createDynamicsCompressor(); lim.threshold.value = -3; lim.ratio.value = 20; lim.attack.value = .002; lim.knee.value = 0; master.connect(lim); lim.connect(ac.destination); meter = ac.createAnalyser(); meter.fftSize = 512; lim.connect(meter); const sp = ac.createChannelSplitter(2); lim.connect(sp); meters = [0, 1].map(i => { const a = ac.createAnalyser(); a.fftSize = 1024; sp.connect(a, i); return a; }); audio.out = lim; for (const e of els.values()) wire(e); }
   return ac;
 }
 function wire(e) { if (!ac || e.gain) return; try { const s = ac.createMediaElementSource(e.el); e.gain = ac.createGain(); e.gain.gain.value = 0; e.hp = ac.createBiquadFilter(); e.hp.type = 'highpass'; e.hp.frequency.value = 10; s.connect(e.hp); e.hp.connect(e.gain); e.gain.connect(master); e.el.muted = false; } catch (x) { console.warn(x); } }
