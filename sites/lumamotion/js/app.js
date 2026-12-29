@@ -1,15 +1,15 @@
 // LumaMotion interface: panels, inspector, shortcuts, dialogs.
-import * as K from './core.js?v=202612291405';
-import * as M from './media.js?v=202612291405';
-import * as E from './engine.js?v=202612291405';
-import * as TL from './timeline.js?v=202612291405';
-import { parse } from './prompt.js?v=202612291405';
-import * as C from './cloud.js?v=202612291405';
-import { initTips } from './tips.js?v=202612291405';
-import { extras } from './extras.js?v=202612291405';
-import { initMenus } from './menus.js?v=202612291405';
-import * as Src from './source.js?v=202612291405';
-import * as X from './export.js?v=202612291405';
+import * as K from './core.js?v=202612291826';
+import * as M from './media.js?v=202612291826';
+import * as E from './engine.js?v=202612291826';
+import * as TL from './timeline.js?v=202612291826';
+import { parse } from './prompt.js?v=202612291826';
+import * as C from './cloud.js?v=202612291826';
+import { initTips } from './tips.js?v=202612291826';
+import { extras } from './extras.js?v=202612291826';
+import { initMenus } from './menus.js?v=202612291826';
+import * as Src from './source.js?v=202612291826';
+import * as X from './export.js?v=202612291826';
 const { S, on, emit, commit, clamp } = K, $ = id => document.getElementById(id), files = M.files;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const P = { burger: 'M4 6h16M4 12h16M4 18h16', mkin: 'M15 4c-4 0-5 1.500-5 4s-1 4-3 4c2 0 3 1.500 3 4s1 4 5 4', mkout: 'M9 4c4 0 5 1.500 5 4s1 4 3 4c-2 0-3 1.500-3 4s-1 4-5 4', goin: 'M11 4c-3 0-4 1.500-4 4s-1 4-3 4c2 0 3 1.500 3 4s1 4 4 4M20 12h-8M15 9l-3 3 3 3', goout: 'M13 4c3 0 4 1.500 4 4s1 4 3 4c-2 0-3 1.500-3 4s-1 4-4 4M4 12h8M9 9l3 3-3 3', insert: 'M4 15h5v5H4zM15 15h5v5h-5zM12 3v9M8.500 8.500L12 12l3.500-3.500', over: 'M3 15h18v5H3zM12 3v9M8.500 8.500L12 12l3.500-3.500', lift: 'M3 15h5v5H3zM16 15h5v5h-5zM12 13V4M8.500 7.500L12 4l3.500 3.500', extract: 'M4 15h8v5H4zM12 15h8v5h-8zM12 12V4M8.500 7.500L12 4l3.500 3.500', camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z', track: 'M4 6h4v12H4zM10 12h10M16 8l4 4-4 4', rippleedit: 'M8 5v14M12 12h9M18 9l3 3-3 3M3 8h2v8H3', roll: 'M12 4v16M9 12H3M6 9l-3 3 3 3M15 12h6M18 9l3 3-3 3', rate: 'M4 7h16v10H4zM8 17l3-10M13 17l3-10', slip: 'M7 5v14M17 5v14M10 12h4M3 9v6M21 9v6', slide: 'M8 7h8v10H8zM5 9l-3 3 3 3M19 9l3 3-3 3', hand: 'M7 12V7a1.500 1.500 0 013 0v4V5a1.500 1.500 0 013 0v6V6a1.500 1.500 0 013 0v6-3a1.500 1.500 0 013 0v5c0 4-2.500 6.500-6 6.500S8 19 6 16l-2-3c1-1.500 2-1 3-1z', zoomt: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5M8.500 11h5M11 8.500v5', list: 'M4 6h16M4 12h16M4 18h16', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', upload: 'M12 16V4M7 9l5-5 5 5M5 20h14', download: 'M12 4v11M7 10l5 5 5-5M5 20h14', undo: 'M9 14L4 9l5-5M4 9h10a5.5 5.5 0 010 11h-3', redo: 'M15 14l5-5-5-5M20 9H10a5.5 5.5 0 000 11h3', moon: 'M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z', keyboard: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M8 14h8', x: 'M6 6l12 12M18 6L6 18', play: 'M8 5v14l11-7z', pause: 'M8 5v14M16 5v14', start: 'M6 5v14M19 5L9 12l10 7z', tail: 'M18 5v14M5 5l10 7-10 7z', prev: 'M15 6l-6 6 6 6', next: 'M9 6l6 6-6 6', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', cursor: 'M6 3l13 9-6 1.5L10 20z', razor: 'M6 6a2.5 2.5 0 100 .1M6 18a2.5 2.5 0 100 .1M8 7.5L20 18M8 16.5L20 6', split: 'M12 3v18M8 7H4v10h4M16 7h4v10h-4', trimin: 'M9 3v18M13 7h7v10h-7M6 9l-3 3 3 3', trimout: 'M15 3v18M11 7H4v10h7M18 9l3 3-3 3', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', ripple: 'M4 5v14M20 5v14M8 12h8M11 9l-3 3 3 3M13 9l3 3-3 3', magnet: 'M6 4v8a6 6 0 0012 0V4h-4v8a2 2 0 01-4 0V4zM6 8h4M14 8h4', marker: 'M7 4h10v10l-5 5-5-5z', addtrack: 'M4 6h16M4 11h16M4 16h7M17 14v6M14 17h6', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', fit: 'M4 5v14M20 5v14M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3', sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', media: 'M3 5h18v14H3zM8 5v14M16 5v14M3 12h18', text: 'M5 7V4h14v3M12 4v16M9 20h6', trans: 'M3 6h8v12H3zM13 6h8v12h-8M8 12h8', looks: 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 4v16', cc: 'M3 5h18v14H3zM10 10a2.5 2.5 0 100 4M17 10a2.5 2.5 0 100 4', magic: 'M5 19L16 8M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 12l.7 1.3L21 14l-1.3.7L19 16l-.7-1.3L17 14l1.3-.7z', music: 'M9 18V5l10-2v13M9 18a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM19 16a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z' };
