@@ -561,6 +561,58 @@ def ocr():
 
 
 # ---------- Compress ----------
+@app.post("/api/pdf/ocr-image")
+def ocr_image():
+    """LumaPixel › Convert to Text Layers: find the text lines in an image.
+    Returns JSON in image pixels: [{text, bbox:[x0,y0,x1,y1], size, base, words:[[x0,y0,x1,y1],...]}]."""
+    f = request.files.get("file")
+    if not f:
+        return jsonify(error="No image sent."), 400
+    language = request.form.get("language", "eng")
+    if not re.fullmatch(r"[a-z_]{3,8}(\+[a-z_]{3,8}){0,3}", language):
+        return jsonify(error="Bad language."), 400
+    data = f.read()
+    try:
+        pix = fitz.Pixmap(data)
+    except Exception:
+        return jsonify(error="That file is not a readable image."), 400
+    w, h = pix.width, pix.height
+    if w * h > 40_000_000:
+        return jsonify(error="Image too large (max 40 MP)."), 400
+    doc = fitz.open()
+    page = doc.new_page(width=w, height=h)          # 1 pt = 1 image pixel
+    page.insert_image(page.rect, stream=data)
+    # small images are upscaled for Tesseract (it likes ~30 px tall letters)
+    dpi = 144 if max(w, h) <= 2500 else 72
+    try:
+        tp = page.get_textpage_ocr(dpi=dpi, full=True, language=language, tessdata=tessdata())
+    except Exception as e:
+        return jsonify(error="OCR failed: %s" % e), 500
+    d = page.get_text("dict", textpage=tp)
+    lines = []
+    for b in d["blocks"]:
+        for line in b.get("lines", []):
+            if line["dir"][1] != 0:
+                continue
+            words = [s for s in line["spans"] if s["text"].strip()]
+            if not words:
+                continue
+            text = " ".join(s["text"].strip() for s in words)
+            sizes = sorted(s["size"] for s in words)
+            base = sorted(s["origin"][1] for s in words)[len(words) // 2]
+            x0 = min(s["bbox"][0] for s in words); y0 = min(s["bbox"][1] for s in words)
+            x1 = max(s["bbox"][2] for s in words); y1 = max(s["bbox"][3] for s in words)
+            lines.append({
+                "text": text,
+                "bbox": [round(x0, 1), round(y0, 1), round(x1, 1), round(y1, 1)],
+                "size": round(sizes[len(sizes) // 2], 1),
+                "base": round(base, 1),
+                "words": [[round(v, 1) for v in s["bbox"]] for s in words],
+            })
+    doc.close()
+    return jsonify(width=w, height=h, lines=lines)
+
+
 @app.post("/api/pdf/compress")
 def compress():
     """multipart: file = PDF, level = basic | recommended | strong, target = wanted size in bytes (optional).
