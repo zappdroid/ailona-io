@@ -61,6 +61,8 @@ Changes to `deploy/docker-compose.yml` itself (such as a new container) are the 
 | `js/cloud.js` | sign-in, background uploads, project sync |
 | `js/export.js` | server render, captions, browser recording |
 | `js/prompt.js` | reads typed requests (English and Spanish) into edit steps; `RUN` in `app.js` carries them out |
+| `js/menus.js` | the menu bar itself; the items are listed in `defs()` in `app.js` |
+| `js/extras.js` | deeper menu commands: nesting, sync, match frame, guides, history, scopes, workspaces, custom shortcuts |
 | `js/app.js` | panels, inspector, shortcuts |
 
 `services/motion-api/render.py` repeats the rules in `core.js` (`layersAt`, `kfval`) and the shader in `engine.js`. Change them together, or exports stop matching the preview.

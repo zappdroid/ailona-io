@@ -1,7 +1,7 @@
 // Importing files: thumbnails, waveforms, a small 16 kHz copy of the sound for the smart tools, and .cube LUTs.
-import { S, uid, store, emit, saveSoon, luts, end, gainAt, track } from './core.js?v=202612291057';
+import { S, uid, store, emit, saveSoon, luts, end, gainAt, track } from './core.js?v=202612291245';
 
-import * as C from './cloud.js?v=202612291057';
+import * as C from './cloud.js?v=202612291245';
 
 export const files = {};                             // media id -> {url, blob, thumbs, peaks, pcm, img}
 const RATE = 16000;
@@ -92,7 +92,7 @@ function readSound(id, m) {
 
 /* ---------- smart tools: work on the mixed voice tracks ---------- */
 export async function voiceMix() {
-  const cl = S.p.clips.filter(c => (c.kind === 'video' || c.kind === 'audio') && !track(c.track).bed && !track(c.track).mute && files[c.media]);
+  const cl = S.p.clips.filter(c => (c.kind === 'video' || c.kind === 'audio') && !track(c.track).bed && !track(c.track).mute && !c.off && files[c.media]);
   await Promise.all(cl.map(c => files[c.media].sound));
   const use = cl.filter(c => files[c.media].pcm), len = Math.max(0, ...use.map(end)), out = new Float32Array(Math.ceil(len * RATE));
   for (const c of use) {

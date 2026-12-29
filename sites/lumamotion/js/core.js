@@ -42,7 +42,10 @@ function jump(from, to) {
   emit('change'); saveSoon();
 }
 export const doUndo = () => jump(undo, redo), doRedo = () => jump(redo, undo);
+export const states = () => ({ list: [...undo, last, ...redo.slice().reverse()], at: undo.length });
+export function goState(i) { while (undo.length > i) jump(undo, redo); while (undo.length < i && redo.length) jump(redo, undo); }
 export function loadProject(p) {
+  p.markers = (p.markers || []).map(m => typeof m === 'number' ? { t: m } : m);
   S.p = p; S.t = 0; S.sel.clear(); S.cueSel = null; S.sx = S.sy = 0; undo = []; redo = []; last = JSON.stringify(p); emit('load'); emit('change');
 }
 
@@ -140,7 +143,7 @@ export function extract(a, b) {
   const mv = t => t <= a ? t : t >= b ? t - (b - a) : a, C = S.p.captions;
   for (const q of C.cues) { q.words = q.words.filter(w => (w.s + w.e) / 2 < a || (w.s + w.e) / 2 > b).map(w => ({ ...w, s: mv(w.s), e: mv(w.e) })); q.s = mv(q.s); q.e = mv(q.e); }
   C.cues = C.cues.filter(q => q.words.length && q.e - q.s > .02);
-  S.p.markers = S.p.markers.map(mv);
+  S.p.markers = S.p.markers.map(m => ({ ...m, t: mv(m.t) }));
 }
 const freeTracks = () => new Set(S.p.tracks.filter(t => !t.lock && !t.bed).map(t => t.id));
 // Lift: empty a time range but keep the gap
@@ -154,7 +157,7 @@ export function openGap(t, d) {
   const free = freeTracks(), mv = x => x >= t - EPS ? x + d : x;
   for (const c of S.p.clips.slice()) if (free.has(c.track) && c.start < t - EPS && end(c) > t + EPS) splitClip(c, t);
   for (const c of S.p.clips) if (free.has(c.track)) c.start = mv(c.start);
-  for (const q of S.p.captions.cues) { q.s = mv(q.s); q.e = mv(q.e); q.words.forEach(w => { w.s = mv(w.s); w.e = mv(w.e); }); } S.p.markers = S.p.markers.map(mv);
+  for (const q of S.p.captions.cues) { q.s = mv(q.s); q.e = mv(q.e); q.words.forEach(w => { w.s = mv(w.s); w.e = mv(w.e); }); } S.p.markers = S.p.markers.map(m => ({ ...m, t: mv(m.t) }));
 }
 export const marks = () => { const a = S.p.mi ?? 0, b = S.p.mo ?? total(); return (S.p.mi != null || S.p.mo != null) && b > a ? [a, b] : null; };
 export const trackGain = c => (track(c.track)?.vol ?? 1) * (S.p.mvol ?? 1);
@@ -191,7 +194,7 @@ export function layersAt(t) {
   const out = [];
   for (const tr of S.p.tracks) {
     if (tr.type !== 'v' || tr.hide) continue;
-    const cl = onTrack(tr.id);
+    const cl = onTrack(tr.id).filter(c => !c.off);
     cl.forEach((c, i) => {
       const ext = extension(cl, i);
       if (t < c.start - 1e-6 || t >= end(c) + ext - 1e-6) return;
@@ -212,7 +215,7 @@ export function layersAt(t) {
   }
   return out;
 }
-export const gainAt = (c, lt) => lt < 0 || lt > c.dur ? 0 : trackGain(c) * kfval(c, 'vol', lt) * (c.fi ? Math.min(1, lt / c.fi) : 1) * (c.fo ? clamp((c.dur - lt) / c.fo, 0, 1) : 1);
+export const gainAt = (c, lt) => c.off || lt < 0 || lt > c.dur ? 0 : trackGain(c) * kfval(c, 'vol', lt) * (c.fi ? Math.min(1, lt / c.fi) : 1) * (c.fo ? clamp((c.dur - lt) / c.fo, 0, 1) : 1);
 export const srcTime = (c, lt) => c.in + lt * c.speed;
 
 /* ---------- colour ---------- */

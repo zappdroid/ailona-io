@@ -1,9 +1,9 @@
 // Talks to the ailona VPS: uploads, final renders, speech to text. Plus a real-time browser export as a backup.
-import { S, layersAt, cubeFor, colorKey, onTrack, total, mediaOf, end, commit, cuesFromWords, emit, trackGain } from './core.js?v=202612291057';
-import { files, voiceMix, wav } from './media.js?v=202612291057';
-import * as E from './engine.js?v=202612291057';
+import { S, layersAt, cubeFor, colorKey, onTrack, total, mediaOf, end, commit, cuesFromWords, emit, trackGain } from './core.js?v=202612291245';
+import { files, voiceMix, wav } from './media.js?v=202612291245';
+import * as E from './engine.js?v=202612291245';
 
-import { call, post, ensure } from './cloud.js?v=202612291057';
+import { call, post, ensure } from './cloud.js?v=202612291245';
 
 const API = '/api/motion', onServer = new Map();
 export const health = () => call('/health').catch(() => null);
@@ -34,16 +34,18 @@ async function waitJob(id, prog, ctl) {
 const png = cv => new Promise(r => cv.toBlob(r, 'image/png'));
 export const outSize = short => { const k = short / Math.min(S.p.w, S.p.h), e = v => Math.round(v * k / 2) * 2; return [e(S.p.w), e(S.p.h)]; };
 
-export async function serverRender({ short, fps, quality, format, loud, captions, range }, prog, ctl) {
+export async function serverRender({ short, fps, quality, format, loud, captions, range, only }, prog, ctl) {
   const P = S.p, [w, h] = outSize(short), video = format !== 'mp3'; await E.fontsReady;
-  const used = [...new Set(P.clips.filter(c => c.media && (video || c.kind !== 'image')).map(c => c.media))].map(id => P.media.find(m => m.id === id)), size = used.reduce((a, m) => a + (m.size || 0), 0) || 1, ids = {}; let done = 0;
+  const inc = c => !c.off && (!only || only.has(c.id)), used = [...new Set(P.clips.filter(c => inc(c) && c.media && (video || c.kind !== 'image')).map(c => c.media))].map(id => P.media.find(m => m.id === id)), size = used.reduce((a, m) => a + (m.size || 0), 0) || 1, ids = {}; let done = 0;
   for (const m of used) { await Promise.race([ensure(m, files[m.id]?.blob, p => prog((done + p * m.size) / size * .4, 'Uploading your files')), new Promise((_, no) => { const k = setInterval(() => { if (ctl?.stop) { clearInterval(k); no(Object.assign(Error('Cancelled'), { cancelled: true })); } else if (ctl?.done) clearInterval(k); }, 300); })]); ids[m.id] = m.id; done += m.size || 0; }
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', { willReadFrequently: true }), tracks = [], lutIds = {};
   for (const t of P.tracks) {
     const clips = [];
     for (const c of onTrack(t.id)) {
-      stopIf(ctl); const m = mediaOf(c), o = { kind: c.kind, start: c.start, dur: c.dur, in: c.in, speed: c.speed, p: { ...c.p, vol: c.p.vol * trackGain(c) }, kf: c.kf.vol ? { ...c.kf, vol: c.kf.vol.map(q => ({ t: q.t, v: q.v * trackGain(c) })) } : c.kf, flip: c.flip, crop: c.crop, blend: c.blend, tin: c.tin, tout: c.tout, fi: c.fi, fo: c.fo, clean: c.clean };
+      if (!inc(c)) continue; const gain = only ? 1 : trackGain(c);
+      stopIf(ctl); const m = mediaOf(c), o = { kind: c.kind, start: c.start, dur: c.dur, in: c.in, speed: c.speed, p: { ...c.p, vol: c.p.vol * gain }, kf: c.kf.vol ? { ...c.kf, vol: c.kf.vol.map(q => ({ t: q.t, v: q.v * gain })) } : c.kf, flip: c.flip, crop: c.crop, blend: c.blend, tin: c.tin, tout: c.tout, fi: c.fi, fo: c.fo, clean: c.clean };
       if (c.kind === 'text') { if (!video) continue; E.drawTitle(g, w, h, c.text); Object.assign(o, { kind: 'image', sw: w, sh: h, media: await mediaId('t' + w + JSON.stringify(c.text), await png(cv), 'image', () => { }, ctl) }); }
+      else if (c.kind === 'adjust') { const k = colorKey(c); if (!k || !video) continue; o.lut = lutIds[k] ||= await mediaId('l' + k, new Blob([cubeFor(c)]), 'lut', () => { }, ctl); }
       else if (c.kind === 'color') o.color = c.fill;
       else { if (c.kind === 'image' && !video) continue; o.media = ids[c.media]; if (m.w) { o.sw = m.w; o.sh = m.h; } if (c.key.on && c.kind === 'video') o.key = c.key; const k = video && c.kind !== 'audio' && colorKey(c); if (k) o.lut = lutIds[k] ||= await mediaId('l' + k, new Blob([cubeFor(c)]), 'lut', () => { }, ctl); }
       clips.push(o);

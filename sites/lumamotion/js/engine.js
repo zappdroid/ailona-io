@@ -1,6 +1,6 @@
 // Preview: WebGL compositor, playback clock, sound, and text drawing (also used to make the export's text images).
-import { S, on, emit, layersAt, gainAt, srcTime, end, mediaOf, track, cubeFor, colorKey, total, extension, onTrack, clamp } from './core.js?v=202612291057';
-import { files } from './media.js?v=202612291057';
+import { S, on, emit, layersAt, gainAt, srcTime, end, mediaOf, track, cubeFor, colorKey, total, extension, onTrack, clamp } from './core.js?v=202612291245';
+import { files } from './media.js?v=202612291245';
 
 export const FONTS = { 'Space Grotesk': [400, 600], Montserrat: [400, 700, 900], Poppins: [400, 700], Anton: [400], 'Bebas Neue': [400], 'Playfair Display': [400, 700], Caveat: [400, 700] };
 export const fontsReady = Promise.all(Object.entries(FONTS).flatMap(([f, ws]) => ws.map(w => document.fonts.load(`${w} 40px "${f}"`).catch(() => 0))));
@@ -120,12 +120,22 @@ export const cueAt = t => S.p.captions.show ? S.p.captions.cues.find(q => t >= q
 
 // parked at the very end: keep showing the last frame
 const shown = () => S.playing ? S.t : Math.max(0, Math.min(S.t, total() - .5 / S.p.fps));
+// what is painted so far, as a texture, so an adjustment layer can recolour it
+function under() { let t = texs.get('under'); if (!t) { texFor('under', new ImageData(1, 1), 0, false); t = texs.get('under'); } gl.bindTexture(gl.TEXTURE_2D, t.t); gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB, 0, 0, cv.width, cv.height, 0); t.used = performance.now(); }
+// a stretch rendered on the server plays instead of the live layers, until the edit changes
+const cacheKey = () => JSON.stringify([S.p.clips, S.p.tracks, S.p.captions, S.p.w, S.p.h, S.p.bg, S.p.mvol]);
+export function setCache(a, b, url) { dropCache(); const el = document.createElement('video'); el.src = url; el.preload = 'auto'; el.playsInline = true; S.cache = { a, b, el, key: cacheKey() }; if (ac) wire(S.cache); emit('draw'); }
+export function dropCache() { if (S.cache) { S.cache.el.pause(); S.cache.gain?.disconnect(); URL.revokeObjectURL(S.cache.el.src); S.cache = null; emit('draw'); } }
+on('change', () => { if (S.cache && S.cache.key !== cacheKey()) dropCache(); }); on('load', dropCache);
+const cached = t => S.playing && S.cache && t >= S.cache.a && t < S.cache.b - .03 && S.cache.el.readyState >= 2;
 export function render() {
   if (!gl) return;
+  if (cached(S.t) && !S.cache.el.paused) { gl.viewport(0, 0, cv.width, cv.height); texFor('cache', S.cache.el, null, false); quad({}); return; }
   const t = shown(); gl.viewport(0, 0, cv.width, cv.height); const b = hex(S.p.bg); gl.clearColor(...b, 1); gl.clear(gl.COLOR_BUFFER_BIT);
   for (const L of layersAt(t)) {
     const c = L.c, crop = [c.crop.l, c.crop.t, c.crop.r, c.crop.b], base = { op: L.op, wipe: L.wipe ?? 9, crop, blend: c.blend, key: c.key.on ? c.key : null };
     if (L.before) quad({ col: [0, 0, 0, 1], op: L.before });
+    if (c.kind === 'adjust') { if (bindLut(c)) { under(); quad({ m: [1, 0, 0, 0, -1, 0, 0, 1, 1], op: L.op, lut: true }); } continue; }
     if (c.kind === 'color') quad({ ...base, key: null, m: matrix(L, S.p.w, S.p.h), col: [...hex(c.fill), 1] });
     else if (c.kind === 'text') { const s = titleCanvas(c); texFor(c.id, s.cv, s.key, true); quad({ ...base, m: matrix(L, S.p.w, S.p.h), pre: true }); }
     else {
@@ -148,7 +158,7 @@ export function render() {
 const els = new Map(); let ac, master, t0 = 0, at = 0, rate = 1;
 export let meter = null, meters = null;
 export function audio() {
-  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' }); master = ac.createGain(); const lim = ac.createDynamicsCompressor(); lim.threshold.value = -3; lim.ratio.value = 20; lim.attack.value = .002; lim.knee.value = 0; master.connect(lim); lim.connect(ac.destination); meter = ac.createAnalyser(); meter.fftSize = 512; lim.connect(meter); const sp = ac.createChannelSplitter(2); lim.connect(sp); meters = [0, 1].map(i => { const a = ac.createAnalyser(); a.fftSize = 1024; sp.connect(a, i); return a; }); audio.out = lim; for (const e of els.values()) wire(e); }
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' }); master = ac.createGain(); const lim = ac.createDynamicsCompressor(); lim.threshold.value = -3; lim.ratio.value = 20; lim.attack.value = .002; lim.knee.value = 0; master.connect(lim); lim.connect(ac.destination); meter = ac.createAnalyser(); meter.fftSize = 512; lim.connect(meter); const sp = ac.createChannelSplitter(2); lim.connect(sp); meters = [0, 1].map(i => { const a = ac.createAnalyser(); a.fftSize = 1024; sp.connect(a, i); return a; }); audio.out = lim; if (S.cache) setTimeout(() => S.cache && wire(S.cache), 0); for (const e of els.values()) wire(e); }
   return ac;
 }
 function wire(e) { if (!ac || e.gain) return; try { const s = ac.createMediaElementSource(e.el); e.gain = ac.createGain(); e.gain.gain.value = 0; e.hp = ac.createBiquadFilter(); e.hp.type = 'highpass'; e.hp.frequency.value = 10; s.connect(e.hp); e.hp.connect(e.gain); e.gain.connect(master); e.el.muted = false; } catch (x) { console.warn(x); } }
@@ -163,11 +173,13 @@ function element(c) {
 }
 function sync() {
   const t = shown(), now = performance.now(), ahead = S.playing ? 2.5 : 0;
+  const hit = cached(t), Q = S.cache;
+  if (Q) { if (hit) { if (Q.el.paused) { Q.el.currentTime = t - Q.a; Q.el.play().catch(() => { }); } else if (Math.abs(Q.el.currentTime - (t - Q.a)) > .25) Q.el.currentTime = t - Q.a; Q.el.playbackRate = rate; if (Q.gain) Q.gain.gain.value = 1; } else if (!Q.el.paused) { Q.el.pause(); if (Q.gain) Q.gain.gain.value = 0; } }
   for (const tr of S.p.tracks) {
-    const cl = onTrack(tr.id);
+    const cl = onTrack(tr.id).filter(c => !c.off);
     cl.forEach((c, i) => {
       if (c.kind !== 'video' && c.kind !== 'audio') return;
-      const stop = end(c) + (c.kind === 'video' ? extension(cl, i) : 0), live = t >= c.start - 1e-6 && t < stop;
+      const stop = end(c) + (c.kind === 'video' ? extension(cl, i) : 0), live = !hit && t >= c.start - 1e-6 && t < stop;
       if (!live && !(t < c.start && c.start - t < ahead)) { const e = els.get(c.id); if (e && !e.el.paused) e.el.pause(); if (e?.gain) e.gain.gain.value = 0; return; }
       if (tr.hide && c.kind === 'video' && tr.mute) return;
       const e = element(c); if (!e) return; const el = e.el, m = mediaOf(c), want = clamp(srcTime(c, Math.max(0, t - c.start)) + .001, 0, (m?.dur || 1e9) - .02);
@@ -196,7 +208,7 @@ export function play(r = 1) {
   if (!total()) return; audio(); ac.resume(); if (S.t >= total() - .03) S.t = 0;
   rate = r; S.playing = true; src = ''; at = S.t; t0 = clock(); emit('play'); requestAnimationFrame(loop);
 }
-export function pause() { S.playing = false; S.t = Math.round(S.t * S.p.fps) / S.p.fps; for (const e of els.values()) { e.el.pause(); if (e.gain) e.gain.gain.value = 0; } emit('play'); refresh(); }
+export function pause() { S.playing = false; if (S.cache) { S.cache.el.pause(); if (S.cache.gain) S.cache.gain.gain.value = 0; } S.t = Math.round(S.t * S.p.fps) / S.p.fps; for (const e of els.values()) { e.el.pause(); if (e.gain) e.gain.gain.value = 0; } emit('play'); refresh(); }
 export const toggle = () => S.playing ? pause() : play();
 let pend = false;
 export function refresh() { if (S.playing || pend) return; pend = true; requestAnimationFrame(() => { pend = false; if (S.playing) return; sync(); render(); emit('time'); }); }

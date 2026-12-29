@@ -7,7 +7,7 @@ composited here with OpenCV using the same rules as the browser preview (sites/l
 import json, math, os, re, subprocess
 import cv2
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 
 Image.MAX_IMAGE_PIXELS = 120_000_000
 cv2.setNumThreads(2)
@@ -48,13 +48,14 @@ def clean_spec(d, ready):
             count += 1
             if count > 2500: raise SpecError("Too many clips for one export")
             kind = c.get("kind")
-            if kind not in ("video", "audio", "image", "color"): raise SpecError("Unknown clip type")
+            if kind not in ("video", "audio", "image", "color", "adjust"): raise SpecError("Unknown clip type")
             o = dict(kind=kind, start=num(c.get("start"), 0, 1e6, 0), dur=num(c.get("dur"), 0, 1e6, 0), speed=num(c.get("speed"), .1, 8, 1),
                      sw=num(c.get("sw"), 1, 16384, W), sh=num(c.get("sh"), 1, 16384, H), flip=bool(c.get("flip")), clean=bool(c.get("clean")),
                      fi=num(c.get("fi"), 0, 60, 0), fo=num(c.get("fo"), 0, 60, 0), blend=c.get("blend") if c.get("blend") in ("screen", "multiply", "add") else "normal")
             o["in"] = num(c.get("in"), 0, 1e6, 0)
             if o["dur"] <= 0: continue
-            if kind == "color": o["rgb"] = hex_rgb(str(c.get("color")))
+            if kind == "adjust": pass
+            elif kind == "color": o["rgb"] = hex_rgb(str(c.get("color")))
             else: o["path"] = ready(c.get("media"), *(("video", "audio") if kind == "audio" else (kind,)))
             p, kf = c.get("p") or {}, c.get("kf") or {}
             o["p"] = {k: num(p.get(k), *r) for k, r in RANGE.items()}
@@ -233,6 +234,11 @@ def paint(out, tr, t, fps, frames_for):
     for i in tr["live"](t):
         c, lt = cl[i], t - cl[i]["start"]
         x, y, sc, rot, op = (kfval(c, k, lt) for k in ("x", "y", "scale", "rot", "op"))
+        if c["kind"] == "adjust":                      # recolours everything painted so far
+            if c["tin"] and lt < c["tin"][1]: op *= lt / c["tin"][1]
+            if c["tout"] and c["dur"] - lt < c["tout"][1]: op *= max(0, (c["dur"] - lt) / c["tout"][1])
+            if c.get("lut3d") and op > 0 and lt < c["dur"]: blend(out, np.asarray(Image.fromarray(out).filter(c["lut3d"])), None, op, "normal")
+            continue
         wipe, after = None, 0
         fx = []
         if c["tin"] and lt < c["tin"][1]: fx.append((c["tin"][0], lt / c["tin"][1], 1))
@@ -304,6 +310,7 @@ def run(job, tmp):
                 lut = np.fromfile(c["lut"], np.float32)
                 size = round((len(lut) / 3) ** (1 / 3))
                 if size < 2 or size ** 3 * 3 != len(lut) or not np.isfinite(lut).all(): raise SpecError("Bad colour table")
+                if c["kind"] == "adjust": c["lut3d"] = ImageFilter.Color3DLUT(size, np.clip(lut, 0, 1).tolist()); continue
                 c["lut_file"] = os.path.join(tmp, os.path.basename(c["lut"]).replace("-", "_") + ".cube")
                 if not os.path.exists(c["lut_file"]):
                     with open(c["lut_file"], "w") as f:

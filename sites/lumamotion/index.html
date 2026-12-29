@@ -11,17 +11,18 @@
 <meta property="og:type" content="website"><meta property="og:site_name" content="ailona.io">
 <meta property="og:title" content="LumaMotion — video editor in your browser"><meta property="og:description" content="Cut, trim, keyframe, grade, caption and score video on a real multi-track timeline."><meta property="og:url" content="https://lumamotion.ailona.io/">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="/_shared/nav.css?v=202612291057">
-<script src="/_shared/nav.js?v=202612291057" defer></script>
-<link rel="stylesheet" href="css/app.css?v=202612291057">
+<link rel="stylesheet" href="/_shared/nav.css?v=202612291245">
+<script src="/_shared/nav.js?v=202612291245" defer></script>
+<link rel="stylesheet" href="css/app.css?v=202612291245">
 </head>
 <body data-view="home">
 
 <section id="gate" class="gate" hidden aria-label="Sign in">
   <form id="gateForm" class="gatebox" novalidate>
+    <button type="button" class="ib gclose" id="gClose" data-icon="x" title="Close"></button>
     <div class="orb" aria-hidden="true"></div>
     <h1>LUMA•MOTION</h1>
-    <div id="gateMail"><p>Enter your email and we'll send you a sign-in code.</p><label for="gEmail">Email</label><input type="email" id="gEmail" autocomplete="username email" inputmode="email" autocapitalize="none" maxlength="200"><button class="primary wide" id="gSend">Send code</button></div>
+    <div id="gateMail"><p>Sign in to use LumaMotion. Enter your email and we'll send you a code.</p><label for="gEmail">Email</label><input type="email" id="gEmail" autocomplete="username email" inputmode="email" autocapitalize="none" maxlength="200"><button class="primary wide" id="gSend">Send code</button></div>
     <div id="gateCode" hidden><p id="gInfo"></p><label for="gCode">6-digit code</label><input type="text" id="gCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7"><button class="primary wide" id="gGo">Sign in</button><button type="button" class="ghost wide" id="gBack">Use another email or get a new code</button></div>
     <p id="gErr" class="gerr" role="alert"></p>
   </form>
@@ -41,7 +42,9 @@
 </section>
 
 <section id="editor" aria-label="Video editor" data-mid="source">
+  <nav class="menubar hide-m" id="menubar" aria-label="Menu bar"></nav>
   <header class="topbar">
+    <button class="ib only-m" data-act="mmenu" data-icon="burger" title="Menu"></button>
     <div data-ailona-nav data-compact></div>
     <button class="mark" data-act="home" title="All projects">LUMA<i>•</i>MOTION</button>
     <input id="docName" class="docname" spellcheck="false" aria-label="Project name" maxlength="80">
@@ -66,7 +69,7 @@
   </section>
   <section class="mixer" id="mixer" aria-label="Audio mixer"></section>
   <main class="stage" id="stage">
-    <div class="view" id="view"><canvas id="gl"></canvas><div id="over"></div><p id="hint" class="hint">Add a clip to start</p></div>
+    <div class="view" id="view"><canvas id="gl"></canvas><div id="over"></div><div id="guides"></div><canvas id="rtop" class="ruler" hidden></canvas><canvas id="rleft" class="ruler" hidden></canvas><button id="hint" class="hint start" data-act="import"><span data-icon="upload" data-size="24"></span>Import a video to start</button></div>
     <div class="tcrow hide-m"><span class="tc" id="ptc">00:00:00:00</span><span class="grow"></span><select id="res" aria-label="Preview quality" title="Preview quality"><option value="1920">Full</option><option value="1280" selected>1/2</option><option value="640">1/4</option></select><select id="aspect" aria-label="Frame shape"></select><span class="tc muted" id="ptcAll"></span></div>
     <div class="scrub hide-m" id="pscrub"><i class="rng"></i><i class="ph"></i></div>
     <div class="monbar hide-m"><button class="ib" data-act="marker" data-icon="marker" title="Add or remove a marker (M)"></button><button class="ib" data-act="markin" data-icon="mkin" title="Mark in (I)"></button><button class="ib" data-act="markout" data-icon="mkout" title="Mark out (O)"></button><button class="ib" data-act="goin" data-icon="goin" title="Go to in (Shift+I)"></button><button class="ib" data-act="back" data-icon="prev" title="Back one frame (←)"></button><button class="ib playbtn" data-act="play" data-icon="play" title="Play (Space)"></button><button class="ib" data-act="fwd" data-icon="next" title="Forward one frame (→)"></button><button class="ib" data-act="goout" data-icon="goout" title="Go to out (Shift+O)"></button><i class="sep"></i><button class="ib" data-act="lift" data-icon="lift" title="Lift: remove in to out, leave the gap (;)"></button><button class="ib" data-act="extract" data-icon="extract" title="Extract: remove in to out, close the gap (')"></button><button class="ib" data-act="frame" data-icon="camera" title="Save this frame as a picture"></button><button class="ib" data-act="full" data-icon="full" title="Full screen (F)"></button></div>
@@ -119,6 +122,6 @@
 <dialog id="dlg"></dialog>
 <div id="menu" class="menu" hidden role="menu"></div>
 <div id="toasts" aria-live="polite"></div>
-<script type="module" src="js/app.js?v=202612291057"></script>
+<script type="module" src="js/app.js?v=202612291245"></script>
 </body>
 </html>

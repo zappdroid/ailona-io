@@ -1,12 +1,12 @@
 // The signed-in person's private storage on the VPS: sign-in, background uploads, project sync.
-import { S, on, emit, store, uid } from './core.js?v=202612291057';
+import { S, on, emit, store, uid } from './core.js?v=202612291245';
 
 const API = '/api/motion', have = new Set(), waiting = new Map();   // have: files fully on the server
 export const me = { email: null };
 export async function call(path, opt = {}) {
   let r; try { r = await fetch(API + path, { credentials: 'same-origin', ...opt }); } catch { throw Error("Can't reach the server. Check your connection."); }
   const j = (r.headers.get('content-type') || '').includes('json') ? await r.json() : null;
-  if (r.status === 401 && !path.startsWith('/auth/verify')) { me.email = null; emit('signin'); }
+  if (r.status === 401 && !path.startsWith('/auth/')) { me.email = null; emit('signin'); }
   if (!r.ok || !j) { const e = Error(j?.error || (r.status === 413 ? 'That file is too big for the server' : "The server isn't answering right now")); e.status = r.status; e.data = j; throw e; }
   return j;
 }
@@ -81,4 +81,5 @@ export async function open(x) {                            // newest version of 
   if (x.cloud) { const r = await call('/projects/' + x.id); markUp(r.files); const mine = x.here && revs[x.id] === r.rev; revs[x.id] = r.rev; keepRevs(); return mine ? x.here : r.data; }
   delete revs[x.id]; return x.here;
 }
+export const allMedia = async () => (await call('/media')).media;
 export async function remove(x) { if (x.cloud) await call('/projects/' + x.id, { method: 'DELETE' }); delete revs[x.id]; keepRevs(); }

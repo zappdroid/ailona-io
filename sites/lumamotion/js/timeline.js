@@ -1,7 +1,7 @@
 // The timeline: one canvas with its own hit testing. Mouse, touch and pinch.
-import { S, on, emit, commit, clip, end, track, onTrack, selected, locked, total, snapF, clamp, splitClip, trimStart, overwrite, maxDur, setSpeed, marks, mediaOf, cueText, fmt, EPS } from './core.js?v=202612291057';
-import { files } from './media.js?v=202612291057';
-import { seek, refresh } from './engine.js?v=202612291057';
+import { S, on, emit, commit, clip, end, track, onTrack, selected, locked, total, snapF, clamp, splitClip, trimStart, overwrite, maxDur, setSpeed, marks, mediaOf, cueText, fmt, EPS } from './core.js?v=202612291245';
+import { files } from './media.js?v=202612291245';
+import { seek, refresh } from './engine.js?v=202612291245';
 
 let cv, g, W = 0, H = 0, dpr = 1, C = {}, drag = null, hover = null, snapLine = null, ghost = null;
 const RULER = 26, CAP = 26, coarse = matchMedia('(pointer: coarse)').matches;
@@ -37,7 +37,7 @@ function bounds() { S.sx = clamp(S.sx, 0, Math.max(0, total() * S.px - (W - HEAD
 /* ---------- drawing ---------- */
 let queued = false;
 export function paint() { if (queued || !g) return; queued = true; requestAnimationFrame(() => { queued = false; draw(); }); }
-const COL = { video: '#2f7f8a', image: '#5a6bb5', text: '#a8577e', color: '#6d6f7c', audio: '#2f8a5f' };
+const COL = { video: '#2f7f8a', image: '#5a6bb5', text: '#a8577e', color: '#6d6f7c', adjust: '#8a6fc0', audio: '#2f8a5f' };
 function draw() {
   if (!W || !H) return;
   bounds(); follow(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = C.tl; g.fillRect(0, 0, W, H); g.font = '500 11px "Space Grotesk", system-ui'; g.textBaseline = 'middle';
@@ -64,6 +64,7 @@ function draw() {
 function box(x, y, w, h, fill, sel) { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y + 1, w, h - 2, Math.min(5, w / 2)); g.fill(); if (sel) { g.strokeStyle = C.accent; g.lineWidth = 2; g.stroke(); g.lineWidth = 1; } }
 function label(s, x, y, w) { if (w < 24) return; g.save(); g.beginPath(); g.rect(x, y - 9, w - 4, 18); g.clip(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(s, Math.max(x, HEAD) + 6, y); g.restore(); }
 function drawClip(c, r) {
+  if (c.off) { g.save(); g.globalAlpha *= .32; const o = c.off; c.off = false; drawClip(c, r); c.off = o; g.restore(); return; }
   const a = X(c.start), w = c.dur * S.px, sel = S.sel.has(c.id); if (a + w < HEAD || a > W) return;
   const ww = Math.max(2, w - 1), f = files[c.media], m = mediaOf(c); box(a, r.y, ww, r.h, COL[c.kind], false);
   g.save(); g.beginPath(); g.roundRect(a, r.y + 1, ww, r.h - 2, Math.min(5, ww / 2)); g.clip();
@@ -107,8 +108,9 @@ function ruler() {
   const f = S.p.fps, step = [1 / f, 5 / f, 10 / f, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find(s => s * S.px > 76) || 1200;
   g.save(); g.beginPath(); g.rect(HEAD, 0, W, RULER); g.clip(); g.font = '400 10px "Space Grotesk", system-ui'; g.textAlign = 'left';
   for (let i = Math.max(0, Math.floor(T(HEAD) / step)); X(i * step) < W; i++) { const x = X(i * step); g.fillStyle = C.muted; g.fillRect(x, 14, 1, 12); g.fillText(step < 1 ? fmt(i * step).slice(3) : fmt(i * step).slice(i * step >= 3600 ? 0 : 3, 8), x + 4, 11); g.fillStyle = C.line2; for (let k = 1; k < 5; k++) g.fillRect(x + k * step * S.px / 5, 20, 1, 6); }
+  if (S.cache) { g.fillStyle = '#3fcf8e'; g.fillRect(X(S.cache.a), RULER - 4, (S.cache.b - S.cache.a) * S.px, 3); }
   const mk = marks(); if (mk) { g.fillStyle = 'rgba(95,246,236,.22)'; g.fillRect(X(mk[0]), 0, (mk[1] - mk[0]) * S.px, RULER); g.fillStyle = C.accent; if (S.p.mi != null) g.fillRect(X(mk[0]), 0, 2, RULER); if (S.p.mo != null) g.fillRect(X(mk[1]) - 2, 0, 2, RULER); }
-  for (const m of S.p.markers) { const x = X(m); g.fillStyle = '#7bd88f'; g.beginPath(); g.moveTo(x - 4, 14); g.lineTo(x + 4, 14); g.lineTo(x + 4, 20); g.lineTo(x, 25); g.lineTo(x - 4, 20); g.fill(); } g.restore();
+  for (const m of S.p.markers) { const x = X(m.t); g.fillStyle = m.color || '#7bd88f'; if (m.dur) { g.globalAlpha = .4; g.fillRect(x, 14, m.dur * S.px, 6); g.globalAlpha = 1; } if (m.name && S.px > 8) g.fillText(m.name.slice(0, 24), x + 7, 19); g.beginPath(); g.moveTo(x - 4, 14); g.lineTo(x + 4, 14); g.lineTo(x + 4, 20); g.lineTo(x, 25); g.lineTo(x - 4, 20); g.fill(); } g.restore();
 }
 
 /* ---------- pointer ---------- */
@@ -144,6 +146,10 @@ function down(e) {
     drag = { kind: 'tool', tool: S.tool, edge: left ? 'l' : 'r', x: p.x, y: p.y, c, prev, next, ids: new Set([c.id]), after: all.slice(i + 1), orig: all.map(c => ({ c, o: copy(c) })), moved: false }; return;
   }
   if (!h?.c) { drag = touch ? { kind: 'pan', x: p.x, y: p.y, sx: S.sx, sy: S.sy, tap: true } : { kind: 'marquee', x0: p.x, y0: p.y, add: e.shiftKey ? new Set(S.sel) : null }; if (!e.shiftKey && !touch) { S.sel.clear(); emit('select'); } return; }
+  if (S.smartTrim && S.tool === 'select' && h.edge && !e.shiftKey && !locked(h.c)) {            // selection tool that ripples and rolls
+    const c = h.c, all = onTrack(c.track), i = all.indexOf(c), left = h.edge === 'l', o = left ? all[i - 1] : all[i + 1], touch2 = o && Math.abs(left ? end(o) - c.start : o.start - end(c)) < .02, close = Math.abs(p.x - X(left ? c.start : end(c))) < 3.5;
+    S.sel = new Set([c.id]); emit('select'); drag = { kind: 'tool', tool: touch2 && close ? 'roll' : 'rippleedit', edge: h.edge, x: p.x, y: p.y, c, prev: left && touch2 ? o : null, next: !left && touch2 ? o : null, ids: new Set([c.id]), after: all.slice(i + 1), orig: all.map(c => ({ c, o: copy(c) })), moved: false }; return;
+  }
   const was = S.sel.has(h.c.id);
   if (touch && !was) { drag = { kind: 'pan', x: p.x, y: p.y, sx: S.sx, sy: S.sy, tap: true, c: h.c }; return; }
   if (e.shiftKey) { was ? S.sel.delete(h.c.id) : S.sel.add(h.c.id); } else if (!was) S.sel = new Set([h.c.id]);
@@ -165,7 +171,7 @@ function toolMove(d) {
   else if (tool === 'rate') { const e0 = end(c), others = onTrack(c.track).filter(x => x !== c), lo = Math.max(0, ...others.filter(x => end(x) <= c.start + EPS).map(end)), hi = Math.min(Infinity, ...others.filter(x => x.start >= e0 - EPS).map(x => x.start)), src = c.dur * c.speed; const dur = clamp(snapF(edge === 'r' ? c.dur + d : c.dur - d), Math.max(min, src / 8), Math.min(src / .1, edge === 'r' ? hi - c.start : e0 - lo)); setSpeed(c, src / dur); if (edge === 'l') c.start = e0 - c.dur; }
 }
 function snapTo(ts, skip) {                          // nearest edge, playhead or marker
-  if (!S.snap) return null; const lim = 9 / S.px, c = [0, S.t, ...S.p.markers]; for (const k of S.p.clips) if (!skip.has(k.id)) c.push(k.start, end(k)); let best = null;
+  if (!S.snap) return null; const lim = 9 / S.px, c = [0, S.t, ...S.p.markers.map(m => m.t)]; for (const k of S.p.clips) if (!skip.has(k.id)) c.push(k.start, end(k)); let best = null;
   for (const t of ts) for (const q of c) { const d = q - t; if (Math.abs(d) < lim && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, q }; } return best;
 }
 function move(e) {

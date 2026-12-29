@@ -234,6 +234,17 @@ def projects():
     return jsonify(projects=L, gone=[p[0] for p in db().execute("SELECT id FROM projects WHERE email=? AND gone=1", (g.email,))], used=used(), quota=QUOTA)
 
 
+@bp.get("/api/motion/media")
+def all_media():
+    """Every file in every project, for the Media Browser."""
+    done, out = {f["id"] for f in db().execute("SELECT id FROM files WHERE email=? AND got=size", (g.email,))}, {}
+    for p in db().execute("SELECT name,data FROM projects WHERE email=? AND gone=0 ORDER BY saved DESC", (g.email,)):
+        for m in json.loads(p["data"]).get("media", []):
+            if isinstance(m, dict) and m.get("id") in done and m["id"] not in out:
+                out[m["id"]] = {**{k: m.get(k) for k in ("id", "name", "kind", "dur", "w", "h", "size", "ext", "hasAudio")}, "project": p["name"]}
+    return jsonify(media=list(out.values()))
+
+
 @bp.get("/api/motion/projects/<pid>")
 def project(pid):
     p = db().execute("SELECT * FROM projects WHERE email=? AND id=? AND gone=0", (g.email, pid)).fetchone()

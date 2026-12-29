@@ -1,6 +1,6 @@
 // Source monitor: look through one file, mark the part you want, then insert or overwrite it on the timeline.
-import { S, emit, saveSoon, fmt, clamp } from './core.js?v=202612291057';
-import { files } from './media.js?v=202612291057';
+import { S, emit, saveSoon, fmt, clamp } from './core.js?v=202612291245';
+import { files } from './media.js?v=202612291245';
 
 const $ = id => document.getElementById(id); let m = null, el = null, t = 0, raf = 0;
 export const current = () => m; export const timed = () => m && m.kind !== 'image';
@@ -14,6 +14,7 @@ export function load(x) {
 }
 export function clear(redraw = true) { if (el?.pause) { el.pause(); el.removeAttribute('src'); el.load(); } el = null; m = null; t = 0; if (redraw) { $('sview').innerHTML = '<p class="hint">Double-click a file in Project to preview it here</p>'; draw(); emit('source', null); } }
 function tick() { cancelAnimationFrame(raf); if (el && !el.paused) { draw(); raf = requestAnimationFrame(tick); } else draw(); }
+export const time = () => t;
 export const playing = () => !!el && el.paused === false;
 export function seek(x) { if (!m || m.kind === 'image') return; t = clamp(x, 0, dur()); el.currentTime = t; draw(); }
 export const pause = () => { if (playing()) el.pause(); };
