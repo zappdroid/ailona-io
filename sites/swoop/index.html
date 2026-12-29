@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SWOOP · Talk to your browser · ailona.io</title>
+<meta name="description" content="Swoop is a Chrome extension that watches your tab live and clicks, types and teaches for you, by voice or text.">
+<link rel="canonical" href="https://ailona.io/swoop/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="ailona.io">
+<meta property="og:title" content="SWOOP · Talk to your browser"><meta property="og:description" content="A Chrome extension that watches your tab live and clicks, types and teaches for you, by voice or text."><meta property="og:url" content="https://ailona.io/swoop/">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="icon128.png">
+<link rel="stylesheet" href="/_shared/nav.css?v=202612291405">
+<script src="/_shared/nav.js?v=202612291405" defer></script>
+<style>
+  @font-face { font-family: "Space Grotesk"; font-weight: 400; font-display: swap; src: url("/_shared/fonts/space-grotesk-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url("/_shared/fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Space Grotesk"; font-weight: 600; font-display: swap; src: url("/_shared/fonts/space-grotesk-latin-600-normal.woff2") format("woff2"); }
+  :root { --aqua: #5ff6ec; --coral: #ff8a68; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  html { background: #070b18; }
+  body { min-height: 100vh; font-family: "Space Grotesk", system-ui, sans-serif; color: #e8f6f7; padding: 120px 28px 70px;
+         background: radial-gradient(60% 45% at 35% 20%, rgba(255,112,76,.14), transparent 70%), radial-gradient(45% 40% at 78% 12%, rgba(70,200,210,.11), transparent 70%), linear-gradient(140deg, #070b18, #0b0712 55%, #120806) fixed; }
+  main { max-width: 980px; margin: 0 auto; }
+  .eyebrow { text-transform: uppercase; letter-spacing: .24em; font-size: 12.5px; color: var(--aqua); margin: 0; }
+  h1 { margin: 12px 0 0; font-size: clamp(40px, 7vw, 68px); font-weight: 600; letter-spacing: .14em; text-shadow: 0 0 26px rgba(95,246,236,.28); }
+  .beta { display: inline-block; vertical-align: middle; margin-left: 10px; padding: 5px 11px; border-radius: 999px; font-size: 11px; letter-spacing: .18em; border: 1px solid rgba(95,246,236,.4); color: var(--aqua); text-shadow: none; }
+  .rule { width: 64px; height: 2px; margin: 24px 0 28px; background: var(--coral); }
+  p.lead { font-size: 19px; line-height: 1.65; color: rgba(225,240,242,.85); max-width: 720px; margin: 0 0 26px; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 14px; text-decoration: none; font-weight: 600; letter-spacing: .04em;
+         color: #04121a; background: linear-gradient(135deg, #8ffaf3, #3fd9d0); box-shadow: 0 0 30px rgba(95,246,236,.35); }
+  .btn:hover { filter: brightness(1.08); }
+  .btn.ghost { color: #e8f6f7; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16); box-shadow: none; }
+  .small { font-size: 13px; color: rgba(200,236,238,.6); }
+  h2 { margin: 64px 0 18px; font-size: 22px; letter-spacing: .12em; font-weight: 600; text-transform: uppercase; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .card { padding: 22px; border-radius: 18px; background: rgba(128,128,128,.2); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(10px); }
+  .card .dot { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ebfffd, var(--aqua) 45%, #14969f 90%); box-shadow: 0 0 14px rgba(95,246,236,.8); margin-bottom: 12px; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; letter-spacing: .1em; }
+  .card p { margin: 0; color: rgba(225,240,242,.74); line-height: 1.55; font-size: 14.5px; }
+  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  ol.steps li { counter-increment: s; position: relative; padding: 16px 18px 16px 62px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); line-height: 1.55; color: rgba(225,240,242,.86); }
+  ol.steps li::before { content: counter(s); position: absolute; left: 18px; top: 14px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; color: #04121a; background: var(--aqua); }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: .92em; padding: 2px 6px; border-radius: 6px; background: rgba(95,246,236,.12); color: #bffcf7; }
+  .note { margin-top: 18px; padding: 16px 18px; border-radius: 14px; border: 1px solid rgba(255,209,102,.35); background: rgba(255,209,102,.06); color: rgba(240,230,200,.9); line-height: 1.55; font-size: 14.5px; }
+  .back { display: inline-block; margin-top: 54px; color: rgba(200,236,238,.6); text-decoration: none; font-size: 14px; }
+  .back:hover { color: #fff; }
+</style>
+</head>
+<body>
+<div data-ailona-nav data-fixed data-context="home"></div>
+<main>
+  <p class="eyebrow">Browser agent · Chrome extension</p>
+  <h1>SWOOP<span class="beta">Beta</span></h1>
+  <div class="rule"></div>
+  <p class="lead">Talk to your browser. Swoop watches your tab live and clicks, types and scrolls for you, or points and explains so you learn it yourself. It works in your own Chrome, with your own logins.</p>
+  <div class="cta">
+    <a class="btn" href="swoop-extension.zip" download>⬇ Download Swoop for Chrome</a>
+    <a class="btn ghost" href="#install">How to install</a>
+  </div>
+  <p class="small" style="margin-top:12px">Version 0.1.0 · Chrome 116 or newer · needs your own Gemini API key</p>
+
+  <h2>What it does</h2>
+  <div class="grid">
+    <div class="card"><span class="dot"></span><h3>Do it</h3><p>Say or type a task. Swoop sees the page, finds the right buttons and fields, and does it while you watch.</p></div>
+    <div class="card"><span class="dot"></span><h3>Teach me</h3><p>Swoop circles where to click and explains each step out loud. You click, it watches and guides you to the next step.</p></div>
+    <div class="card"><span class="dot"></span><h3>Recipes</h3><p>Do a task once, save it as a recipe, and replay it any time. Starts with “List once, post everywhere” for property portals.</p></div>
+    <div class="card"><span class="dot"></span><h3>You stay in control</h3><p>It asks before anything that sends, publishes, pays or deletes. It never types your passwords. Stop it with ■ or Esc twice.</p></div>
+  </div>
+
+  <h2 id="install">Install (3 minutes)</h2>
+  <ol class="steps">
+    <li>Download <b>swoop-extension.zip</b> above and unzip it. You get a folder called <b>swoop-extension</b>. Keep it somewhere permanent, like Documents.</li>
+    <li>In Chrome, open <code>chrome://extensions</code> (paste it in the address bar).</li>
+    <li>Turn on <b>Developer mode</b> (top right), click <b>Load unpacked</b> and choose the <b>swoop-extension</b> folder.</li>
+    <li>Click the puzzle icon in the toolbar and pin <b>Swoop</b>. Click it (or press <code>Alt+S</code>) to open the side panel.</li>
+    <li>Get a key at <b>aistudio.google.com</b> → Get API key (with billing on). In Swoop tap <b>⚙ Settings</b>, paste the key, save.</li>
+    <li>Open any website, tap the mic and say what you need. The first time, Chrome asks for microphone access: click Allow.</li>
+  </ol>
+  <div class="note">This beta connects straight from your browser to Google Gemini with your own key, which stays in your browser. ailona.io doesn't see your pages, voice or key. Gemini usage is billed to your Google account. Accounts with ailona.io sign-in come later.</div>
+
+  <a class="back" href="/projects/">← All ailona.io projects</a>
+</main>
+</body>
+</html>

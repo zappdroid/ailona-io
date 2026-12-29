@@ -1,7 +1,7 @@
 // Importing files: thumbnails, waveforms, a small 16 kHz copy of the sound for the smart tools, and .cube LUTs.
-import { S, uid, store, emit, saveSoon, luts, end, gainAt, track } from './core.js?v=202612291123';
+import { S, uid, store, emit, saveSoon, luts, end, gainAt, track } from './core.js?v=202612291405';
 
-import * as C from './cloud.js?v=202612291123';
+import * as C from './cloud.js?v=202612291405';
 
 export const files = {};                             // media id -> {url, blob, thumbs, peaks, pcm, img}
 const RATE = 16000;

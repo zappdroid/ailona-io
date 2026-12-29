@@ -12,8 +12,8 @@
 <meta property="og:description" content="LumaPixel image tools, LumaMotion video tools, LumaPDF PDF tools and LumaMonitor token monitoring.">
 <meta property="og:url" content="https://ailona.io/">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="/_shared/nav.css?v=202612291123">
-<script src="/_shared/nav.js?v=202612291123" defer></script>
+<link rel="stylesheet" href="/_shared/nav.css?v=202612291405">
+<script src="/_shared/nav.js?v=202612291405" defer></script>
 <style>
   @font-face { font-family: "Space Grotesk"; font-weight: 400; font-display: swap; src: url("fonts/space-grotesk-latin-400-normal.woff2") format("woff2"); }
   @font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url("fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
@@ -51,7 +51,9 @@ const TOOLS = [
   { name: "LUMA•MOTION",  sub: "Video tools",      href: "https://lumamotion.ailona.io" },
   { name: "LUMA•PDF",     sub: "PDF tools",        href: "https://lumapdf.ailona.io" },
   { name: "LUMA•MONITOR", sub: "Token monitoring", href: "https://lumamonitor.ailona.io" },
+  { name: "SWOOP",        sub: "Browser agent",    href: "https://ailona.io/swoop/" },
 ];
+const NAME_PX = 29;   // tool name size (was 34; 15% smaller). Subtitle stays 15 px.
 
 const params   = new URLSearchParams(location.search);
 const CAPTURE  = params.has("capture");          // deterministic render mode for video/GIF export
@@ -140,10 +142,10 @@ let nodes = [], edges = [], dust = [], dustEdges = [], buttons = [], bgCanvas = 
 let view = { W: 0, H: 0, dpr: 1, s: 1, ox: 0, oy: 0, portrait: false };
 
 function buttonLayout(portrait) {
-  if (!portrait) return [[470, 600], [820, 430], [1140, 650], [1450, 440]];
+  if (!portrait) return [[400, 600], [700, 420], [990, 650], [1270, 430], [1540, 640]];
   // portrait: stack them in the visible central strip
   const visW = view.W / view.s, x0 = (VW - visW) / 2;
-  return [[x0 + visW * .2, 270], [x0 + visW * .3, 470], [x0 + visW * .2, 670], [x0 + visW * .3, 870]];
+  return [[x0 + visW * .2, 240], [x0 + visW * .3, 410], [x0 + visW * .2, 580], [x0 + visW * .3, 750], [x0 + visW * .2, 920]];
 }
 
 function build() {
@@ -271,7 +273,7 @@ if (!CAPTURE) {
 // scripted hover for the video/GIF: each tool gets a 4 s turn
 function scripted(t) {
   return buttons.map((b, i) => {
-    const s = i * 4 + 0.45, e = i * 4 + 3.55;
+    const turn = LOOP / buttons.length, s = i * turn + 0.45, e = i * turn + turn - 0.45;
     return { h: smooth((t - s) / 0.4) * (1 - smooth((t - e) / 0.4)), tb: t - s };
   });
 }
@@ -464,8 +466,8 @@ function labelScale() { return view.portrait ? Math.min(view.s, view.W / 640) : 
 function labelGeom(b, side, bx, by) {
   const s = labelScale(), [x, y] = V(bx, by), R = 24 * view.s * 1.25;
   ctx.save();
-  ctx.font = `600 ${34 * s}px "Space Grotesk", system-ui, sans-serif`;
-  ctx.letterSpacing = `${(.24 * 34 * s).toFixed(1)}px`;
+  ctx.font = `600 ${NAME_PX * s}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.letterSpacing = `${(.24 * NAME_PX * s).toFixed(1)}px`;
   const tw = ctx.measureText(b.tool.name).width;
   ctx.font = `400 ${15 * s}px "Space Grotesk", system-ui, sans-serif`;
   ctx.letterSpacing = `${(.14 * 14 * s).toFixed(1)}px`;
@@ -482,7 +484,7 @@ function labelGeom(b, side, bx, by) {
   }
   const x0 = align === "left" ? lx : align === "right" ? lx - w : lx - w / 2;
   const box = { x0: x0 - 8 * s, x1: x0 + w + 8 * s, y0: ly - 34 * s, y1: ly + 34 * s };
-  return { side, lx, ly, align, dir, tw, box, s, x, y, R };
+  return { side, lx, ly, align, dir, tw, sw, box, s, x, y, R };
 }
 const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 function placeLabels() {
@@ -508,7 +510,8 @@ function placeLabels() {
 function drawLabel(b) {
   const vis = touchOnly && !CAPTURE ? Math.max(.75, b.h) : b.h;
   if (vis < .01) return;
-  const g = labelGeom(b, b.side || "right", b.x, b.y), { s, x, y, R, dir, tw, align } = g;
+  const g = labelGeom(b, b.side || "right", b.x, b.y), { s, x, y, R, dir, align } = g;
+  const tw = Math.max(g.tw, g.sw);   // backdrop covers the wider of name and subtitle
   const slide = (1 - vis) * 14 * (dir || 0), slideY = dir ? 0 : (1 - vis) * 10 * (g.side === "below" ? 1 : -1);
   const lx = g.lx + slide, ly = g.ly + slideY;
   ctx.save();
@@ -527,16 +530,18 @@ function drawLabel(b) {
   ctx.fillStyle = bd; ctx.beginPath(); ctx.arc(0, 0, tw * .75, 0, TAU); ctx.fill(); ctx.restore();
   ctx.textAlign = align;
   ctx.textBaseline = "alphabetic";
-  ctx.letterSpacing = `${(.24 * 34 * s).toFixed(1)}px`;
-  ctx.font = `600 ${34 * s}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.letterSpacing = `${(.24 * NAME_PX * s).toFixed(1)}px`;
+  ctx.font = `600 ${NAME_PX * s}px "Space Grotesk", system-ui, sans-serif`;
   ctx.shadowColor = "rgba(95,246,236,0.65)"; ctx.shadowBlur = 18 * s;
   ctx.fillStyle = "#effffd";
   ctx.fillText(b.tool.name, lx, ly);
   ctx.shadowBlur = 0;
   ctx.letterSpacing = `${(.14 * 14 * s).toFixed(1)}px`;
   ctx.font = `400 ${15 * s}px "Space Grotesk", system-ui, sans-serif`;
-  ctx.fillStyle = "rgba(200,236,238,0.72)";
-  ctx.fillText(b.tool.sub.toUpperCase(), lx + (dir || 0) * 2, ly + 26 * s);
+  ctx.fillStyle = "rgba(214,244,246,0.88)";
+  ctx.shadowColor = "rgba(4,5,10,0.9)"; ctx.shadowBlur = 6 * s;
+  ctx.fillText(b.tool.sub.toUpperCase(), lx + (dir || 0) * 2, ly + 25 * s);
+  ctx.shadowBlur = 0;
   // underline that grows in
   const ux = align === "left" ? lx : align === "right" ? lx : lx - 32 * s * vis;
   const ud = align === "right" ? -1 : 1;

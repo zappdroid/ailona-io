@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swoop</title>
+<link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="orb"></span><span class="word">SWOOP</span><span class="by">by ailona.io</span></div>
+  <div class="hdr-actions">
+    <button id="recipesBtn" class="icon" title="Recipes">☰</button>
+    <button id="settingsBtn" class="icon" title="Settings">⚙</button>
+  </div>
+</header>
+
+<div class="modes" role="tablist">
+  <button id="modeDo" class="mode on" role="tab" title="Swoop does the task for you">Do it</button>
+  <button id="modeTeach" class="mode" role="tab" title="Swoop points and explains, you click">Teach me</button>
+</div>
+
+<div id="status" class="status"><span class="led"></span><span id="statusText">Ready. Tap the mic or type a task.</span></div>
+
+<main id="log" aria-live="polite">
+  <div class="hello">
+    <p><b>Talk to your browser.</b> Swoop watches this tab live and can click, type and scroll for you, or point and explain in Teach mode.</p>
+    <p class="muted">Try: “Find 2-bedroom rentals in Dubai Marina on Property Finder” or “Show me how to create a post in Canva”.</p>
+    <p class="muted">Stop anytime: the ■ button, or press Esc twice on the page.</p>
+  </div>
+</main>
+
+<div id="confirm" class="confirm" hidden>
+  <p id="confirmText"></p>
+  <div class="row"><button id="confirmYes" class="primary">Allow</button><button id="confirmNo">Block</button></div>
+</div>
+
+<div id="doneBar" class="donebar" hidden>
+  <span id="doneText"></span>
+  <button id="saveRecipe">Save as recipe</button>
+</div>
+
+<footer>
+  <form id="composer">
+    <textarea id="input" rows="1" placeholder="Type a task… (Enter to send)"></textarea>
+    <button id="sendBtn" type="submit" class="icon send" title="Send">➤</button>
+  </form>
+  <div class="controls">
+    <button id="micBtn" class="mic" title="Start talking"><span class="ring"></span><span class="glyph">🎙</span></button>
+    <button id="stopBtn" class="stop" title="Stop Swoop" disabled>■</button>
+    <button id="muteBtn" class="icon small" title="Mute Swoop's voice">🔊</button>
+  </div>
+</footer>
+
+<aside id="recipes" class="drawer" hidden>
+  <div class="drawer-hd"><b>Recipes</b><button id="recipesClose" class="icon">✕</button></div>
+  <p class="muted">Tasks you do often. Do one once, then tap “Save as recipe”. Tap a recipe to run it.</p>
+  <ul id="recipeList"></ul>
+  <button id="newRecipe" class="ghost">+ New recipe</button>
+</aside>
+
+<aside id="editor" class="drawer" hidden>
+  <div class="drawer-hd"><b id="editorTitle">Recipe</b><button id="editorClose" class="icon">✕</button></div>
+  <label>Name<input id="recName" maxlength="60"></label>
+  <label>Steps for Swoop<textarea id="recSteps" rows="12"></textarea></label>
+  <div class="row"><button id="recSave" class="primary">Save</button><button id="recDelete" class="danger">Delete</button></div>
+</aside>
+
+<aside id="settings" class="drawer" hidden>
+  <div class="drawer-hd"><b>Settings</b><button id="settingsClose" class="icon">✕</button></div>
+  <label>Gemini API key<input id="apiKey" type="password" autocomplete="off" placeholder="From aistudio.google.com"></label>
+  <p class="muted small">Stored only in this browser. Get one at aistudio.google.com → Get API key (billing on).</p>
+  <label>Live model<input id="model" placeholder="gemini-3.8-live"></label>
+  <label>Voice<select id="voice"><option value="">Default</option><option>Puck</option><option>Charon</option><option>Kore</option><option>Fenrir</option><option>Aoede</option><option>Leda</option><option>Orus</option><option>Zephyr</option></select></label>
+  <label class="check"><input id="confirmRisky" type="checkbox" checked> Ask me before send / publish / pay / delete clicks</label>
+  <label class="check"><input id="showTags" type="checkbox"> Show element numbers on the page (helps accuracy)</label>
+  <label class="check"><input id="autoMic" type="checkbox" checked> Turn on the mic when a session starts</label>
+  <div class="row"><button id="saveSettings" class="primary">Save</button></div>
+  <p class="muted small">Version <span id="ver"></span></p>
+</aside>
+
+<script type="module" src="sidepanel.js"></script>
+</body>
+</html>
