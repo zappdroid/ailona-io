@@ -1,7 +1,7 @@
 // Modal dialogs and pop-up menus.
-import { S, uid, commit, displayRot } from './state.js?v=202612291249';
-import { refreshObjects, FONT_CSS, TEXT_PAD, fitAllText } from './viewer.js?v=202612291249';
-import { hydrateIcons } from './icons.js?v=202612291249';
+import { S, uid, commit, displayRot } from './state.js?v=202612291123';
+import { refreshObjects, FONT_CSS, TEXT_PAD, fitAllText } from './viewer.js?v=202612291123';
+import { hydrateIcons } from './icons.js?v=202612291123';
 
 const wrap = () => document.getElementById('modalWrap');
 const box = () => document.getElementById('modal');
