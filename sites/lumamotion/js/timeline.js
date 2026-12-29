@@ -1,7 +1,7 @@
 // The timeline: one canvas with its own hit testing. Mouse, touch and pinch.
-import { S, on, emit, commit, clip, end, track, onTrack, selected, locked, total, snapF, clamp, splitClip, trimStart, overwrite, maxDur, setSpeed, marks, mediaOf, cueText, fmt, EPS } from './core.js?v=202612291245';
-import { files } from './media.js?v=202612291245';
-import { seek, refresh } from './engine.js?v=202612291245';
+import { S, on, emit, commit, clip, end, track, onTrack, selected, locked, total, snapF, clamp, splitClip, trimStart, overwrite, maxDur, setSpeed, marks, mediaOf, cueText, fmt, EPS } from './core.js?v=202612291249';
+import { files } from './media.js?v=202612291249';
+import { seek, refresh } from './engine.js?v=202612291249';
 
 let cv, g, W = 0, H = 0, dpr = 1, C = {}, drag = null, hover = null, snapLine = null, ghost = null;
 const RULER = 26, CAP = 26, coarse = matchMedia('(pointer: coarse)').matches;

@@ -1,6 +1,6 @@
 // Source monitor: look through one file, mark the part you want, then insert or overwrite it on the timeline.
-import { S, emit, saveSoon, fmt, clamp } from './core.js?v=202612291245';
-import { files } from './media.js?v=202612291245';
+import { S, emit, saveSoon, fmt, clamp } from './core.js?v=202612291249';
+import { files } from './media.js?v=202612291249';
 
 const $ = id => document.getElementById(id); let m = null, el = null, t = 0, raf = 0;
 export const current = () => m; export const timed = () => m && m.kind !== 'image';
