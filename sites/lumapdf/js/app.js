@@ -1,12 +1,12 @@
 // LumaPDF — app shell: home screen, toolbar, page sidebar, menus, shortcuts and file I/O.
-import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, docSnap, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612291826';
-import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612291826';
-import * as V from './viewer.js?v=202612291826';
-import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612291826';
-import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf, compressPdf, estimateCompress } from './export.js?v=202612291826';
-import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog, compressDialog, compressResultDialog } from './dialogs.js?v=202612291826';
-import { saveSession, loadSession, clearSession } from './session.js?v=202612291826';
-import { icon, hydrateIcons } from './icons.js?v=202612291826';
+import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, docSnap, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612291837';
+import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612291837';
+import * as V from './viewer.js?v=202612291837';
+import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612291837';
+import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf, compressPdf, estimateCompress } from './export.js?v=202612291837';
+import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog, compressDialog, compressResultDialog } from './dialogs.js?v=202612291837';
+import { saveSession, loadSession, clearSession } from './session.js?v=202612291837';
+import { icon, hydrateIcons } from './icons.js?v=202612291837';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
