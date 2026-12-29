@@ -1,6 +1,6 @@
 // Preview: WebGL compositor, playback clock, sound, and text drawing (also used to make the export's text images).
-import { S, on, emit, layersAt, gainAt, srcTime, end, mediaOf, track, cubeFor, colorKey, total, extension, onTrack, clamp } from './core.js?v=202612291016';
-import { files } from './media.js?v=202612291016';
+import { S, on, emit, layersAt, gainAt, srcTime, end, mediaOf, track, cubeFor, colorKey, total, extension, onTrack, clamp } from './core.js?v=202612291027';
+import { files } from './media.js?v=202612291027';
 
 export const FONTS = { 'Space Grotesk': [400, 600], Montserrat: [400, 700, 900], Poppins: [400, 700], Anton: [400], 'Bebas Neue': [400], 'Playfair Display': [400, 700], Caveat: [400, 700] };
 export const fontsReady = Promise.all(Object.entries(FONTS).flatMap(([f, ws]) => ws.map(w => document.fonts.load(`${w} 40px "${f}"`).catch(() => 0))));
