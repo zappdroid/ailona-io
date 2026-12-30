@@ -1,6 +1,6 @@
 /* Camera RAW: LibRaw (WebAssembly, in a worker) turns the sensor data into 16-bit linear colour; the engine keeps that range while you edit. */
 let mod;
-const lib = () => mod ||= import('../../lumaroom/vendor/libraw/index.js').then(m => m.default).catch(e => { mod = null; throw e; });
+const lib = () => mod ||= import('../../lumaroom/vendor/libraw/index.js?v=202612302005').then(m => m.default).catch(e => { mod = null; throw e; });
 export async function decode(u8, half) {
   const C = await lib(), r = new C(); try {
     await r.open(u8, { useCameraWb: true, outputBps: 16, gamm: [1, 1, 0, 0, 0, 0], noAutoBright: true, outputColor: 1, highlight: 2, userQual: 3, halfSize: !!half });

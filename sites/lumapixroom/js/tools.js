@@ -1,6 +1,6 @@
 /* Tools that work on the photo itself: healing, brush, linear and radial gradients, upright guides.
    Everything is stored in positions of the original photo, so it stays put when you crop, turn or correct perspective. */
-import { mapper, LOCAL } from './gl.js?v=202612301952';
+import { mapper, LOCAL } from './gl.js?v=202612302005';
 const r4 = x => Math.round(x * 1e4) / 1e4, NS = 'http://www.w3.org/2000/svg';
 export function tools(X) {
   const { S, svg, cv } = X; let drag = null, hover = null; const px = new Map();

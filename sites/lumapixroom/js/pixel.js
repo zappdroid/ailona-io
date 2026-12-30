@@ -1,7 +1,7 @@
 /* LumaPixRoom: hands a photo from the library to LumaPixel and takes the result back as a new version.
    The original photo is never changed. The version sits on top of the original in a stack and keeps its layers. */
-import { renderFile } from './export.js?v=202612301952';
-import { withExif } from './exif.js?v=202612301952';
+import { renderFile } from './export.js?v=202612302005';
+import { withExif } from './exif.js?v=202612302005';
 
 const MAX = 39.9e6;                                                     // LumaPixel opens pictures up to 40 megapixels
 export function pixel(C) {
