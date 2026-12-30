@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ailona.io — choose your tool</title>
-<meta name="description" content="ailona.io — Luma Images for photo and video (LumaPixel, LumaRoom, LumaMotion), LumaPDF for PDFs and Swoop, an AI agent you talk to.">
+<meta name="description" content="ailona.io — Luma Images for photo and video (LumaPixel, LumaRoom, LumaMotion), LumaPDF for PDFs, Swoop, an AI agent you talk to, and LumaMonitor for token monitoring.">
 <link rel="canonical" href="https://ailona.io/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ailona.io">
 <meta property="og:title" content="ailona.io — choose your tool">
-<meta property="og:description" content="Luma Images for photo and video (LumaPixel, LumaRoom, LumaMotion), LumaPDF for PDFs and Swoop, an AI agent you talk to.">
+<meta property="og:description" content="Luma Images for photo and video (LumaPixel, LumaRoom, LumaMotion), LumaPDF for PDFs, Swoop, an AI agent you talk to, and LumaMonitor for token monitoring.">
 <meta property="og:url" content="https://ailona.io/">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="/_shared/nav.css?v=202612302039">
@@ -56,7 +56,7 @@
 <body>
 <header class="hero" id="hero">
   <div data-ailona-nav data-fixed data-context="home"></div>
-  <h1 class="sr">ailona.io — choose your tool: Luma Images (LumaPixel, LumaRoom, LumaMotion), LumaPDF, Swoop</h1>
+  <h1 class="sr">ailona.io — choose your tool: Luma Images (LumaPixel, LumaRoom, LumaMotion), LumaPDF, Swoop, LumaMonitor</h1>
   <canvas id="net" aria-hidden="true"></canvas>
   <nav id="tools" aria-label="ailona tools"></nav>
 </header>
@@ -73,6 +73,7 @@ const TOOLS = [
     { name: "LumaMotion", sub: "Video editor",               href: "https://lumamotion.ailona.io" } ] },
   { name: "LUMA•PDF", sub: "PDF tools", href: "https://lumapdf.ailona.io" },
   { name: "SWOOP", sub: "AI agent computing by talking", href: "https://ailona.io/swoop/" },
+  { name: "LUMA•MONITOR", sub: "Token monitoring", href: "https://lumamonitor.ailona.io" },
 ];
 const NAME_PX = 29;   // tool name size (was 34; 15% smaller). Subtitle stays 15 px.
 
@@ -164,7 +165,7 @@ let view = { W: 0, H: 0, dpr: 1, s: 1, ox: 0, oy: 0, portrait: false };
 
 function buttonLayout(portrait) {
   // positions are shares of the visible screen, so the hubs always use the whole space
-  const spots = portrait ? [[.19, .22], [.80, .54], [.20, .76]] : [[.18, .42], [.55, .34], [.70, .77]];
+  const spots = portrait ? [[.19, .20], [.80, .43], [.20, .80], [.80, .63]] : [[.18, .42], [.55, .34], [.70, .77], [.34, .80]];
   const w = view.W / view.s, h = view.H / view.s;
   return spots.map(([u, v]) => [(VW - w) / 2 + u * w, (VH - h) / 2 + v * h]);
 }
