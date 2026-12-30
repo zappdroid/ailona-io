@@ -22,3 +22,9 @@ v0.2 (2026-12-30)
 - "Show me once" recording → recipe (passwords never recorded); safe-start recipes.
 - Custom instructions; cost meter (session + today, optional $/min), auto-pause after silence, ask-to-continue after N minutes; reconnects keep the conversation (clientContent context).
 - Test hook: `window.__swoopSetWindow(id)` in the panel points it at another window (used by the Playwright tests with the mock Live server).
+
+v0.2.1 (2026-12-30)
+- Global talk shortcut `toggle-mic` (Ctrl+Shift+9 / ⌘+Shift+9, `"global": true`): background relays it to the panel over a `panel` port; if the panel is closed it opens it (`chrome.sidePanel.open`) and turns the mic on when the panel connects. Test hook: `self.__swoopCommand('toggle-mic')` in the service worker.
+- Chimes when the mic opens/closes (setting "Play a sound…").
+- No silence pause while a task is running in Swoop's own window (`taskActive`, cleared by task_done / Stop / 2 min without tools).
+- Page messages (`userActive`, `exit`) only count from Swoop's own tab (`glowTabId`).

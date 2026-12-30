@@ -67,7 +67,7 @@
   <div class="controls">
     <button id="muteBtn" class="icon small" title="Mute Swoop's voice">🔊</button>
     <button id="stopBtn" class="stop" title="Stop the current task (Esc in this panel)" disabled>■</button>
-    <button id="micBtn" class="mic" title="Talk (Ctrl/⌘+D switches voice and typing)"><span class="ring"></span><span class="glyph">🎙</span></button>
+    <button id="micBtn" class="mic" title="Talk (Ctrl+Shift+9 from any app · Ctrl/⌘+D in this panel)"><span class="ring"></span><span class="glyph">🎙</span></button>
     <button id="endBtn" class="end" title="End the session (Esc twice on the page)" disabled>⏻</button>
     <button id="recBtn" class="icon small" title="Show me once: record a task">●</button>
   </div>
@@ -103,6 +103,8 @@
   <p class="muted small">Pay, buy, delete and transfer clicks always need your Allow.</p>
   <label class="check"><input id="showTags" type="checkbox"> Show element numbers on the page (helps accuracy)</label>
   <label class="check"><input id="autoMic" type="checkbox" checked> Turn on the mic when a session starts</label>
+  <label class="check"><input id="chime" type="checkbox" checked> Play a sound when the mic turns on or off</label>
+  <p class="muted small">Talk shortcut from any app: <b>Ctrl+Shift+9</b> (⌘+Shift+9 on Mac). Change it at chrome://extensions/shortcuts.</p>
   <h4>Cost control</h4>
   <label>Pause when nothing happens for<select id="idle"><option value="30">30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="0">Never</option></select></label>
   <label>Ask before continuing after<select id="askAfter"><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option><option value="0">Never ask</option></select></label>
@@ -129,6 +131,7 @@
       <li>Talk naturally. Swoop can start before you finish speaking, and you can give new instructions while it works (“no, the 3-bedroom one”).</li>
       <li>Typing works the same as talking. <b>Ctrl+D</b> (<b>⌘+D</b> on Mac) in the Swoop panel switches between voice and typing.</li>
       <li>Tap 🎙 again to mute your mic. 🔊 mutes Swoop's voice (you still see what it says in the panel).</li>
+      <li><b>Talk from anywhere:</b> press <b>Ctrl+Shift+9</b> (<b>⌘+Shift+9</b> on Mac) even while you're in another app or window. The mic turns on with a rising chime, and Swoop wakes up if it had paused. Press it again to mute (falling chime). If the panel is closed, the shortcut opens it.</li>
       <li>Keep side chats short during a task: long off-topic talk can slow Swoop down.</li>
     </ul>
   </details>
@@ -147,6 +150,8 @@
       <li><b>Own window:</b> Swoop opens its own Chrome window (starting on the page you're on), so you can keep working in yours. A live preview shows in the panel.</li>
       <li>Keep Swoop's window at least partly visible (for example on a second screen or to one side). Chrome stops drawing windows that are fully covered or minimized, and Swoop then works “blind” from the page structure only.</li>
       <li><b>Show window</b> brings it to the front (for signing in or picking files). <b>Bring here</b> moves its tab into your window.</li>
+      <li>You can keep talking to Swoop while you work elsewhere: the panel stays in your window and the mic keeps listening. While Swoop is busy with a task in its own window, it doesn't pause for silence, so you can speak up any time. Press <b>Ctrl+Shift+9</b> from any app to turn the mic on or off.</li>
+      <li>Your mouse and typing only pause Swoop when they're in Swoop's own window, so working in yours doesn't slow it down.</li>
     </ul>
   </details>
 
@@ -161,7 +166,9 @@
 
   <details><summary>Shortcuts</summary>
     <ul>
-      <li><b>Alt+S</b>: open Swoop (change it at chrome://extensions/shortcuts).</li>
+      <li><b>Alt+S</b>: open Swoop (while Chrome is the active app).</li>
+      <li><b>Ctrl+Shift+9</b> (<b>⌘+Shift+9</b> on Mac): talk to Swoop: mic on/off, from <b>any app</b>. It reconnects Swoop if it had paused and opens the panel if it's closed.</li>
+      <li>Change shortcuts at <b>chrome://extensions/shortcuts</b>. Make sure the talk shortcut says <b>Global</b> there, so it works outside Chrome.</li>
       <li><b>Ctrl/⌘+D</b> (in the panel): voice ↔ typing.</li>
       <li><b>Enter</b>: send · <b>Shift+Enter</b>: new line.</li>
       <li><b>Esc</b> (in the panel): stop the task · <b>Esc Esc</b> (on the page): end the session.</li>
@@ -193,7 +200,8 @@
     <ul>
       <li>Swoop uses your Gemini key, so Google bills your account. Live video and an open mic cost money even in silence.</li>
       <li>The meter shows this session's time and today's total. Add your cost per minute in Settings to see an estimate.</li>
-      <li>Swoop pauses itself when nothing happens (30 seconds by default) and asks before going past your session limit (15 minutes by default). Your conversation is kept: just talk or type to continue.</li>
+      <li>Swoop pauses itself when nothing happens (30 seconds by default) and asks before going past your session limit (15 minutes by default). Your conversation is kept: talk, type or press Ctrl+Shift+9 to continue.</li>
+      <li>It doesn't pause for silence while it's busy with a task in its own window, so the mic stays open while it works.</li>
       <li>Turn the mic off and type when you don't need voice.</li>
     </ul>
   </details>
@@ -209,6 +217,7 @@
   <details><summary>Troubleshooting</summary>
     <ul>
       <li><b>“Could not connect” / no answer:</b> check the API key and model name in Settings, and that billing is on in Google AI Studio.</li>
+      <li><b>Talk shortcut does nothing outside Chrome:</b> open chrome://extensions/shortcuts and set Swoop's “Talk to Swoop” shortcut to Global. If another app already uses Ctrl+Shift+9, pick another number.</li>
       <li><b>Mic doesn't work:</b> a tab opens asking for access. Allow it, then tap 🎙 again. Check the mic isn't blocked in Chrome's site settings for Swoop.</li>
       <li><b>“Can't see browser settings pages”:</b> Swoop works only on normal websites.</li>
       <li><b>It clicks the wrong thing:</b> turn on “Show element numbers” in Settings, use Deliberate speed, or tell it which button you mean.</li>

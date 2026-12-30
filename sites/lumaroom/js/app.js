@@ -1,14 +1,14 @@
 /* LumaRoom: library and develop. Originals are never changed; each photo keeps an edit recipe that the engine applies on the fly. */
-import * as db from './db.js?v=202612302019';
-import { readExif, readHeic, rawPreview, RAW } from './exif.js?v=202612302019';
-import { Engine, fresh, norm, clone, edited, GEO, LOCAL, frame, outSize, toSource, cropOk, fitCrop, refit, regionFn, turn, flip, curveFn, HUES } from './gl.js?v=202612302019';
-import { PRESETS, readXmp } from './presets.js?v=202612302019';
-import { renderFile, zip, save, writeXmp, gallery } from './export.js?v=202612302019';
-import { PROFILES, profileById, readCube } from './profiles.js?v=202612302019';
-import { findLines, solve, findFringe } from './upright.js?v=202612302019';
-import { tools, newMask } from './tools.js?v=202612302019';
-import * as raws from './raw.js?v=202612302019';
-import * as lenses from './lenses.js?v=202612302019';
+import * as db from './db.js?v=202612302039';
+import { readExif, readHeic, rawPreview, RAW } from './exif.js?v=202612302039';
+import { Engine, fresh, norm, clone, edited, GEO, LOCAL, frame, outSize, toSource, cropOk, fitCrop, refit, regionFn, turn, flip, curveFn, HUES } from './gl.js?v=202612302039';
+import { PRESETS, readXmp } from './presets.js?v=202612302039';
+import { renderFile, zip, save, writeXmp, gallery } from './export.js?v=202612302039';
+import { PROFILES, profileById, readCube } from './profiles.js?v=202612302039';
+import { findLines, solve, findFringe } from './upright.js?v=202612302039';
+import { tools, newMask } from './tools.js?v=202612302039';
+import * as raws from './raw.js?v=202612302039';
+import * as lenses from './lenses.js?v=202612302039';
 
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -140,7 +140,7 @@ async function importFiles(files, folderOf, album) {
         if (raw) { orig0 = blob; const r = rawPreview(u8); if (!r) { if (!RZ) throw new Error('this RAW format is not supported'); blob = null; ex = {}; } else { ex = r.meta; blob = new Blob([r.jpeg], { type: 'image/jpeg' });
           if (r.orient > 1) { const bm = await createImageBitmap(blob), sw = r.orient > 4, c = document.createElement('canvas'); c.width = sw ? bm.height : bm.width; c.height = sw ? bm.width : bm.height; const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate({ 3: Math.PI, 6: Math.PI / 2, 8: -Math.PI / 2 }[r.orient] || 0); g.drawImage(bm, -bm.width / 2, -bm.height / 2); blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .96)); bm.close(); } } }
         else ex = heic ? readHeic(u8) : readExif(u8);
-        let bm = null; if (blob) try { bm = await createImageBitmap(blob); } catch (e) { if (!heic) throw e; const { heicTo } = await import('../vendor/heic-to.js?v=202612302019'); blob = await heicTo({ blob: new Blob([u8], { type: 'image/heic' }), type: 'image/jpeg', quality: .95 }); bm = await createImageBitmap(blob); keep = f; }
+        let bm = null; if (blob) try { bm = await createImageBitmap(blob); } catch (e) { if (!heic) throw e; const { heicTo } = await import('../vendor/heic-to.js?v=202612302039'); blob = await heicTo({ blob: new Blob([u8], { type: 'image/heic' }), type: 'image/jpeg', quality: .95 }); bm = await createImageBitmap(blob); keep = f; }
         if (RZ) {                                                        // real RAW: keep the file itself, a 16-bit screen copy, and a JPEG for the thumbnail
           own = /^LumaPixel/.test(RZ.m.camera_make || RZ.m.camera_model || ''); lr = own ? 1 : raws.gain(RZ, bm); small = raws.shrink(RZ, 2048); small = { w: small.w, h: small.h, d: small.d }; const m = RZ.m, W = Math.max(m.width || 0, RZ.w), H = Math.max(m.height || 0, RZ.h), wide = RZ.w >= RZ.h; w = wide ? Math.max(W, H) : Math.min(W, H); h = wide ? Math.min(W, H) : Math.max(W, H); ex = rawInfo(m, ex); blob = orig0; bm?.close(); const t = 'tmp:p', x = Object.assign(raws.pixels(small, lr), { flat: own }), S0 = R.add(t, x.data, small.w, small.h, x), c = document.createElement('canvas'); c.width = small.w; c.height = small.h; c.getContext('2d').drawImage(R.draw(S0, { w, h }, fresh(), small.w, small.h, [0, 0, 1, 1], { before: true }), 0, 0, small.w, small.h, 0, 0, small.w, small.h); R.free(t); prev = c;
         } else { if (!bm) throw new Error('no usable preview inside this RAW file'); if (raw) keep = f; if (bm.width < 8 || bm.height < 8) throw new Error('too small'); w = bm.width; h = bm.height; prev = shrink(bm, w, h, 2048); bm.close(); }
@@ -327,7 +327,7 @@ function setPerson(ks, name) {                                          // gives
 }
 async function findFaces() {
   const ps = [...S.photos.values()].filter(p => !p.video && !p.copy && !p.fd); let stop = false, n = 0; const D = dialog(`<h2>Finding faces</h2><p id="ffn">Loading the face models, 14 MB the first time…</p><progress max="${ps.length}" value="0"></progress><div class="dlgb"><button class="ghost" data-x>Stop</button></div>`, () => { stop = true; });
-  try { const F = await import('./faces.js?v=202612302019'); await F.load(); const known = [...S.photos.values()].flatMap(p => p.faces || []);
+  try { const F = await import('./faces.js?v=202612302039'); await F.load(); const known = [...S.photos.values()].flatMap(p => p.faces || []);
     for (const [i, p] of ps.entries()) { if (stop) break; $('#ffn').textContent = `${i + 1} of ${ps.length}: ${p.name}`; $('progress', D).value = i; const b = await preview(p), fs = await F.find(b); for (const f of fs) { const [x, y, w, h] = f.b, W = b.width, H = b.height, s = Math.max(w * W, h * H) * 1.5, c = document.createElement('canvas'); c.width = c.height = 150; c.getContext('2d').drawImage(b, (x + w / 2) * W - s / 2, (y + h / 2) * H - s / 2, s, s, 0, 0, 150, 150); f.t = c.toDataURL('image/jpeg', .8); }
       F.group(fs, known, uid); for (const f of fs) { const same = known.find(k => k.c === f.c && k.n); if (same) { f.n = same.n; p.people = [...new Set([...(p.people || []), same.n])]; } known.push(f); } p.faces = fs; p.fd = 1; n += fs.length; await db.put('photos', persist(p)); await new Promise(r => setTimeout(r)); }
   } catch (e) { console.error(e); onX = null; D.close(); all(); return toast('Face finding could not start here: ' + (e.message || e), 6000); } onX = null; D.close(); all(); toast(n ? `Found ${n} face${n > 1 ? 's' : ''}` : 'No faces found');
