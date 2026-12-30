@@ -22,6 +22,6 @@ export const put = (store, v, k) => run([store], 'readwrite', t => { store === '
 export const putMany = list => run(['photos'], 'readwrite', t => { list.forEach(p => t.objectStore('photos').put(p)); });
 export const del = pairs => run(['photos', 'files', 'previews', 'thumbs'], 'readwrite', t => { pairs.forEach(([s, k]) => t.objectStore(s).delete(k)); });
 /* one photo and its images land together or not at all */
-export const addPhoto = (p, file, preview, thumb, orig) => run(['photos', 'files', 'previews', 'thumbs'], 'readwrite', t => {
-  t.objectStore('photos').put(p); t.objectStore('files').put(file, p.src); if (orig) t.objectStore('files').put(orig, p.src + ':o'); t.objectStore('previews').put(preview, p.src); t.objectStore('thumbs').put(thumb, p.id);
+export const addPhoto = (p, file, preview, thumb, orig, small) => run(['photos', 'files', 'previews', 'thumbs'], 'readwrite', t => {
+  t.objectStore('photos').put(p); t.objectStore('files').put(file, p.src); if (small) t.objectStore('previews').put(small, p.src + ':r'); if (orig) t.objectStore('files').put(orig, p.src + ':o'); t.objectStore('previews').put(preview, p.src); t.objectStore('thumbs').put(thumb, p.id);
 });

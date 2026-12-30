@@ -4,11 +4,11 @@
 import {
   PDFDocument, PDFPage, StandardFonts, rgb, degrees, BlendMode, LineCapStyle,
   PDFName, PDFString, PDFHexString, PDFTextField, PDFCheckBox, PDFRadioGroup, PDFDropdown, PDFOptionList,
-} from '../vendor/pdf-lib.esm.min.js?v=202612301807';
-import { zipSync } from '../vendor/fflate.js?v=202612301807';
-import { S, displayRot, resolveText, pageById } from './state.js?v=202612301807';
-import { openPdfProxy, pdfjsLib } from './load.js?v=202612301807';
-import { TEXT_PAD, FONT_METRICS, arrowHead } from './viewer.js?v=202612301807';
+} from '../vendor/pdf-lib.esm.min.js?v=202612300100';
+import { zipSync } from '../vendor/fflate.js?v=202612300100';
+import { S, displayRot, resolveText, pageById } from './state.js?v=202612300100';
+import { openPdfProxy, pdfjsLib } from './load.js?v=202612300100';
+import { TEXT_PAD, FONT_METRICS, arrowHead } from './viewer.js?v=202612300100';
 
 const hex = h => {
   if (!h) return undefined;

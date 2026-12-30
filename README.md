@@ -69,7 +69,9 @@ Changes to `deploy/docker-compose.yml` itself (such as a new container) are the 
 
 HEIC opens through `vendor/heic-to.js` (LGPL-3.0) where the browser can't read it. Videos are sorted and played, not edited.
 
-RAW files are edited from the JPEG preview the camera stored in them, not from sensor data.
+RAW files are developed from the sensor data with LibRaw (`js/raw.js`, `vendor/libraw`, the same build LumaPixel uses). The original file is kept untouched; edits work on 16-bit data and export as JPEG, PNG or WebP.
+
+Lens corrections (`js/lenses.js`) use the open Lensfun database, converted by `deploy/build-lenses.py`. The data is CC BY-SA 3.0; keep `vendor/lensfun/LICENSE` with it.
 
 ## LumaMotion
 

@@ -1,0 +1,9 @@
+lenses.js is derived from the Lensfun lens database
+https://lensfun.github.io  ·  https://github.com/lensfun/lensfun
+
+Copyright the Lensfun contributors.
+Licensed under Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0)
+https://creativecommons.org/licenses/by-sa/3.0/
+
+Changes: converted from XML to one JavaScript file, numbers rounded, vignetting kept for the farthest focus distance only.
+lenses.js is shared under the same licence.

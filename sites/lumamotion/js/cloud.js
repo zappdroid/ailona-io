@@ -1,5 +1,5 @@
 // The signed-in person's private storage on the VPS: sign-in, background uploads, project sync.
-import { S, on, emit, store, uid } from './core.js?v=202612301807';
+import { S, on, emit, store, uid } from './core.js?v=202612300100';
 
 const API = '/api/motion', have = new Set(), waiting = new Map();   // have: files fully on the server
 export const me = { email: null };
