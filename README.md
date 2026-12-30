@@ -59,9 +59,15 @@ Changes to `deploy/docker-compose.yml` itself (such as a new container) are the 
 | `js/app.js` | library, develop panels, crop, compare, survey, shortcuts |
 | `js/gl.js` | the develop engine: edit defaults, crop geometry, shaders |
 | `js/exif.js` | camera data, the JPEG preview inside RAW files, metadata written on export |
-| `js/export.js` | full-size export, watermark, ZIP |
+| `js/tools.js` | healing brush, brush, gradients, guides on the photo |
+| `js/upright.js` | finds straight lines and solves perspective, measures colour fringing |
+| `js/profiles.js` | profiles and the `.cube` reader |
+| `js/faces.js` | face finding and grouping, on the device (`vendor/faces`, MIT) |
+| `js/export.js` | full-size export, watermark, ZIP, `.xmp` settings files, web gallery |
 | `js/presets.js` | built-in presets and the Lightroom `.xmp` reader |
 | `js/db.js` | browser storage |
+
+HEIC opens through `vendor/heic-to.js` (LGPL-3.0) where the browser can't read it. Videos are sorted and played, not edited.
 
 RAW files are edited from the JPEG preview the camera stored in them, not from sensor data.
 

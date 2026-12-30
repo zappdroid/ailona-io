@@ -23,7 +23,7 @@ function tiff(u8, base) {
     const deg = (v, r) => Array.isArray(v) && v.length >= 3 ? +((v[0] + v[1] / 60 + v[2] / 3600) * (/[SW]/.test(r) ? -1 : 1)).toFixed(6) : undefined;
     const d = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(e[0x9003] || a[0x132] || '');
     const make = s(a[0x10f]), model = s(a[0x110]);
-    const out = { camera: model && make && !model.toLowerCase().startsWith(make.split(' ')[0].toLowerCase()) ? `${make} ${model}` : model || make, make, model, lens: s(e[0xa434]), shutter: num(e[0x829a]), aperture: num(e[0x829d]), iso: num(e[0x8827]), focal: num(e[0x920a]),
+    const out = { camera: model && make && !model.toLowerCase().startsWith(make.split(' ')[0].toLowerCase()) ? `${make} ${model}` : model || make, make, model, lens: s(e[0xa434]), shutter: num(e[0x829a]), aperture: num(e[0x829d]), iso: num(e[0x8827]), focal: num(e[0x920a]), flash: typeof e[0x9209] === 'number' ? e[0x9209] & 1 : undefined,
       orient: num(a[0x112]) || 1, date: d && +d[1] > 1900 ? `${d[1]}-${d[2]}-${d[3]}T${d[4]}:${d[5]}:${d[6]}` : undefined, artist: s(a[0x13b]), copyright: s(a[0x8298]), desc: s(a[0x10e]), lat: deg(g[2], g[1]), lon: deg(g[4], g[3]) };
     for (const k in out) if (out[k] === undefined) delete out[k];
     return out;
@@ -46,6 +46,7 @@ export function readExif(u) {
   } catch { /* no usable EXIF */ }
   return null;
 }
+export function readHeic(u) { for (let i = u.indexOf(0x45); i >= 0 && i < u.length - 14; i = u.indexOf(0x45, i + 1)) if (tag4(u, i) === 'Exif' && !u[i + 4] && !u[i + 5] && (u[i + 6] === 0x49 || u[i + 6] === 0x4d) && u[i + 6] === u[i + 7]) { const x = tiff(u.subarray(i + 6), 0); if (x) return x; } return null; }
 export const RAW = /\.(cr2|cr3|nef|nrw|arw|srf|sr2|dng|raf|orf|rw2|pef|srw|3fr|iiq|rwl)$/i;
 /* Browsers can't develop sensor data, so Lumaroom works on the largest JPEG the camera stored inside the RAW file. */
 export function rawPreview(u) {

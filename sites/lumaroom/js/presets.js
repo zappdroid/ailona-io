@@ -1,5 +1,5 @@
 /* Built-in looks and the .xmp preset reader. A preset is a partial edit recipe laid over the photo. */
-import { fresh } from './gl.js?v=202612301443';
+import { fresh } from './gl.js?v=202612301807';
 const c = m => ({ m, r: [[0, 0], [1, 1]], g: [[0, 0], [1, 1]], b: [[0, 0], [1, 1]] });
 const hsl = (h, s, l) => ({ h: h || Array(8).fill(0), s: s || Array(8).fill(0), l: l || Array(8).fill(0) });
 export const PRESETS = [
@@ -31,13 +31,14 @@ export function readXmp(text) {
   for (const n of nodes) { for (const x of n.attributes) if (x.prefix === 'crs' || x.name.startsWith('crs:')) a[x.localName] = x.value; if (n.prefix === 'crs' && !n.children.length) a[n.localName] = n.textContent.trim(); }
   const e = {}, base = fresh(), f = k => { const v = parseFloat(a[k]); return isFinite(v) ? v : undefined; };
   const set = (k, s, scale = 1) => { const v = f(s); if (v !== undefined) e[k] = Math.max(-100, Math.min(100, v * scale)); };
-  for (const [k, s] of [['exp', 'Exposure2012'], ['con', 'Contrast2012'], ['hi', 'Highlights2012'], ['sh', 'Shadows2012'], ['wh', 'Whites2012'], ['bl', 'Blacks2012'], ['tex', 'Texture'], ['cla', 'Clarity2012'], ['deh', 'Dehaze'], ['vib', 'Vibrance'], ['sat', 'Saturation'], ['nr', 'LuminanceSmoothing'], ['nrc', 'ColorNoiseReduction'], ['vig', 'PostCropVignetteAmount'], ['vmid', 'PostCropVignetteMidpoint'], ['vfea', 'PostCropVignetteFeather'], ['grn', 'GrainAmount'], ['grs', 'GrainSize'], ['temp', 'IncrementalTemperature'], ['tint', 'IncrementalTint'], ['gbal', 'SplitToningBalance']]) set(k, s);
+  for (const [k, s] of [['exp', 'Exposure2012'], ['con', 'Contrast2012'], ['hi', 'Highlights2012'], ['sh', 'Shadows2012'], ['wh', 'Whites2012'], ['bl', 'Blacks2012'], ['tex', 'Texture'], ['cla', 'Clarity2012'], ['deh', 'Dehaze'], ['vib', 'Vibrance'], ['sat', 'Saturation'], ['nr', 'LuminanceSmoothing'], ['nrc', 'ColorNoiseReduction'], ['vig', 'PostCropVignetteAmount'], ['vmid', 'PostCropVignetteMidpoint'], ['vfea', 'PostCropVignetteFeather'], ['grn', 'GrainAmount'], ['grs', 'GrainSize'], ['grr', 'GrainFrequency'], ['vrnd', 'PostCropVignetteRoundness'], ['vhi', 'PostCropVignetteHighlightContrast'], ['shd', 'SharpenDetail'], ['shpm', 'SharpenEdgeMasking'], ['nrd', 'LuminanceNoiseReductionDetail'], ['nrk', 'LuminanceNoiseReductionContrast'], ['nrcd', 'ColorNoiseReductionDetail'], ['nrcs', 'ColorNoiseReductionSmoothness'], ['temp', 'IncrementalTemperature'], ['tint', 'IncrementalTint'], ['gbal', 'SplitToningBalance']]) set(k, s);
   if (e.exp !== undefined) e.exp = Math.max(-5, Math.min(5, e.exp));
   set('shp', 'Sharpness', 2 / 3); if (/true/i.test(a.ConvertToGrayscale) || /Monochrome/i.test(a.Look || a.CameraProfile || '')) e.bw = 1;
   const names = ['Red', 'Orange', 'Yellow', 'Green', 'Aqua', 'Blue', 'Purple', 'Magenta'], H = base.hsl; let any = 0;
   names.forEach((n, i) => { for (const [k, p] of [['h', 'HueAdjustment'], ['s', 'SaturationAdjustment'], ['l', 'LuminanceAdjustment']]) { const v = f(p + n); if (v) { H[k][i] = v; any = 1; } } const g = f('GrayMixer' + n); if (g && e.bw) { H.l[i] = g; any = 1; } }); if (any) e.hsl = H;
   for (const [k, h, s, l] of [['gs', 'SplitToningShadowHue', 'SplitToningShadowSaturation', 'ColorGradeShadowLum'], ['gh', 'SplitToningHighlightHue', 'SplitToningHighlightSaturation', 'ColorGradeHighlightLum'], ['gm', 'ColorGradeMidtoneHue', 'ColorGradeMidtoneSat', 'ColorGradeMidtoneLum']]) if (f(s) || f(l)) e[k] = { h: f(h) || 0, s: f(s) || 0, l: f(l) || 0 };
   const cur = base.curve; let hasC = 0; for (const [k, n] of [['m', 'ToneCurvePV2012'], ['r', 'ToneCurvePV2012Red'], ['g', 'ToneCurvePV2012Green'], ['b', 'ToneCurvePV2012Blue']]) { const el = nodes.find(x => x.localName === n); if (!el) continue; const pts = [...el.getElementsByTagName('*')].filter(x => x.localName === 'li').map(x => x.textContent.split(',').map(v => parseFloat(v) / 255)).filter(p => p.length === 2 && p.every(isFinite)); if (pts.length > 1) { cur[k] = pts; hasC = 1; } } if (hasC) e.curve = cur;
+  { const pc = {}; let any = 0; for (const [k, n] of [['h', 'ParametricHighlights'], ['l', 'ParametricLights'], ['d', 'ParametricDarks'], ['s', 'ParametricShadows']]) { pc[k] = f(n) || 0; any ||= pc[k]; } if (any) e.pc = pc; const r = f('SharpenRadius'); if (r) e.shr = Math.round(r * 10); }
   const nm = nodes.find(x => x.localName === 'Name'); const name = nm && nm.textContent.trim();
   return Object.keys(e).length ? { name, e } : null;
 }

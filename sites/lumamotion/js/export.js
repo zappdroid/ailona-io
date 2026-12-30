@@ -1,9 +1,9 @@
 // Talks to the ailona VPS: uploads, final renders, speech to text. Plus a real-time browser export as a backup.
-import { S, layersAt, cubeFor, colorKey, onTrack, total, mediaOf, end, commit, cuesFromWords, emit, trackGain } from './core.js?v=202612301443';
-import { files, voiceMix, wav } from './media.js?v=202612301443';
-import * as E from './engine.js?v=202612301443';
+import { S, layersAt, cubeFor, colorKey, onTrack, total, mediaOf, end, commit, cuesFromWords, emit, trackGain } from './core.js?v=202612301807';
+import { files, voiceMix, wav } from './media.js?v=202612301807';
+import * as E from './engine.js?v=202612301807';
 
-import { call, post, ensure } from './cloud.js?v=202612301443';
+import { call, post, ensure } from './cloud.js?v=202612301807';
 
 const API = '/api/motion', onServer = new Map();
 export const health = () => call('/health').catch(() => null);
