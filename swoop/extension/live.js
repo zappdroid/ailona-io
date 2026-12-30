@@ -90,6 +90,8 @@ export class GeminiLive extends EventTarget {
   sendAudio(buf) { this.send({ realtimeInput: { audio: { data: b64FromBuffer(buf), mimeType: 'audio/pcm;rate=16000' } } }); }
   sendFrame(b64) { this.send({ realtimeInput: { video: { data: b64, mimeType: 'image/jpeg' } } }); }
   sendText(text) { this.send({ realtimeInput: { text } }); }
+  // Adds background context to the conversation without asking for a reply.
+  sendContext(text) { this.send({ clientContent: { turns: [{ role: 'user', parts: [{ text }] }], turnComplete: false } }); }
   sendToolResponses(functionResponses) { this.send({ toolResponse: { functionResponses } }); }
   close() { try { this.ws && this.ws.close(1000); } catch {} this.ready = false; }
 }

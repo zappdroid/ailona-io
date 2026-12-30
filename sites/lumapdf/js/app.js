@@ -1,12 +1,12 @@
 // LumaPDF — app shell: home screen, toolbar, page sidebar, menus, shortcuts and file I/O.
-import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, docSnap, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612301812';
-import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612301812';
-import * as V from './viewer.js?v=202612301812';
-import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612301812';
-import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf, compressPdf, estimateCompress } from './export.js?v=202612301812';
-import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog, compressDialog, compressResultDialog } from './dialogs.js?v=202612301812';
-import { saveSession, loadSession, clearSession } from './session.js?v=202612301812';
-import { icon, hydrateIcons } from './icons.js?v=202612301812';
+import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, docSnap, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612301825';
+import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612301825';
+import * as V from './viewer.js?v=202612301825';
+import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612301825';
+import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf, compressPdf, estimateCompress } from './export.js?v=202612301825';
+import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog, compressDialog, compressResultDialog } from './dialogs.js?v=202612301825';
+import { saveSession, loadSession, clearSession } from './session.js?v=202612301825';
+import { icon, hydrateIcons } from './icons.js?v=202612301825';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -587,7 +587,7 @@ V.hooks.onNoText = () => offerOcr(false);
 async function imagePagesToSource(pages) {
   const imgs = pages.filter(p => !p.src);
   if (!imgs.length) return;
-  const { PDFDocument } = await import('../vendor/pdf-lib.esm.min.js?v=202612301812');
+  const { PDFDocument } = await import('../vendor/pdf-lib.esm.min.js?v=202612301825');
   const doc = await PDFDocument.create();
   for (const p of imgs) {
     const o = S.doc.objects.find(q => q.page === p.id && q.type === 'image' && q.w >= p.w * 0.9);
@@ -680,8 +680,8 @@ async function runAction(act, el) {
     case 'pg-down': movePages(1); break;
     case 'pg-blank': insertBlank(); break;
     case 'pg-insert': $('#fileAdd').value = ''; $('#fileAdd').click(); break;
-    case 'esign': { const b = await build({ flattenForms: true }); if (b) (await import('./esign.js?v=202612301812')).openSend(b, safeName(), toast); break; }
-    case 'esignlist': (await import('./esign.js?v=202612301812')).openList(toast); break;
+    case 'esign': { const b = await build({ flattenForms: true }); if (b) (await import('./esign.js?v=202612301825')).openSend(b, safeName(), toast); break; }
+    case 'esignlist': (await import('./esign.js?v=202612301825')).openList(toast); break;
     case 'pg-extract': extractPages(); break;
     case 'split': doSplit(); break;
     case 'watermark': await watermarkDialog(async f => { const im = await readImage(f); return { ...im, assetId: addAsset(im.bytes, im.mime, im.w, im.h) }; }); break;

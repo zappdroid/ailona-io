@@ -10,8 +10,8 @@
 <meta property="og:title" content="SWOOP · Talk to your browser"><meta property="og:description" content="A Chrome extension that watches your tab live and clicks, types and teaches for you, by voice or text."><meta property="og:url" content="https://ailona.io/swoop/">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="icon128.png">
-<link rel="stylesheet" href="/_shared/nav.css?v=202612301812">
-<script src="/_shared/nav.js?v=202612301812" defer></script>
+<link rel="stylesheet" href="/_shared/nav.css?v=202612301825">
+<script src="/_shared/nav.js?v=202612301825" defer></script>
 <style>
   @font-face { font-family: "Space Grotesk"; font-weight: 400; font-display: swap; src: url("/_shared/fonts/space-grotesk-latin-400-normal.woff2") format("woff2"); }
   @font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url("/_shared/fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
@@ -45,6 +45,11 @@
   ol.steps li::before { content: counter(s); position: absolute; left: 18px; top: 14px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; color: #04121a; background: var(--aqua); }
   code { font-family: ui-monospace, Menlo, monospace; font-size: .92em; padding: 2px 6px; border-radius: 6px; background: rgba(95,246,236,.12); color: #bffcf7; }
   .note { margin-top: 18px; padding: 16px 18px; border-radius: 14px; border: 1px solid rgba(255,209,102,.35); background: rgba(255,209,102,.06); color: rgba(240,230,200,.9); line-height: 1.55; font-size: 14.5px; }
+  .help { display: grid; gap: 10px; }
+  .help details { border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); padding: 4px 18px; }
+  .help summary { cursor: pointer; padding: 12px 0; font-weight: 600; font-size: 16px; letter-spacing: .02em; }
+  .help ul, .help ol { margin: 0 0 14px; padding-left: 20px; color: rgba(225,240,242,.84); line-height: 1.6; font-size: 15px; }
+  .help li { margin: 5px 0; }
   .back { display: inline-block; margin-top: 54px; color: rgba(200,236,238,.6); text-decoration: none; font-size: 14px; }
   .back:hover { color: #fff; }
 </style>
@@ -59,15 +64,18 @@
   <div class="cta">
     <a class="btn" href="swoop-extension.zip" download>⬇ Download Swoop for Chrome</a>
     <a class="btn ghost" href="#install">How to install</a>
+    <a class="btn ghost" href="#help">Help</a>
   </div>
-  <p class="small" style="margin-top:12px">Version 0.1.0 · Chrome 116 or newer · needs your own Gemini API key</p>
+  <p class="small" style="margin-top:12px">Version 0.2.0 · Chrome 116 or newer · needs your own Gemini API key</p>
 
   <h2>What it does</h2>
   <div class="grid">
-    <div class="card"><span class="dot"></span><h3>Do it</h3><p>Say or type a task. Swoop sees the page, finds the right buttons and fields, and does it while you watch.</p></div>
-    <div class="card"><span class="dot"></span><h3>Teach me</h3><p>Swoop circles where to click and explains each step out loud. You click, it watches and guides you to the next step.</p></div>
-    <div class="card"><span class="dot"></span><h3>Recipes</h3><p>Do a task once, save it as a recipe, and replay it any time. Starts with “List once, post everywhere” for property portals.</p></div>
-    <div class="card"><span class="dot"></span><h3>You stay in control</h3><p>It asks before anything that sends, publishes, pays or deletes. It never types your passwords. Stop it with ■ or Esc twice.</p></div>
+    <div class="card"><span class="dot"></span><h3>Do it</h3><p>Say or type a task. Swoop watches the page and does it with its own glowing cursor while you watch. Ask “where is…” and it points instead.</p></div>
+    <div class="card"><span class="dot"></span><h3>Teach me</h3><p>Swoop circles where to click and explains each step out loud. You click; it watches and guides you to the next step.</p></div>
+    <div class="card"><span class="dot"></span><h3>Own window</h3><p>Hand Swoop a job and keep working. It works in its own Chrome window, with a live preview in the panel.</p></div>
+    <div class="card"><span class="dot"></span><h3>Show me once</h3><p>Do a task yourself while Swoop records it, and it becomes a recipe Swoop can repeat. Passwords are never recorded.</p></div>
+    <div class="card"><span class="dot"></span><h3>You stay in control</h3><p>A 3-second countdown before it sends or publishes, your Allow before it pays or deletes. Your mouse and keyboard always come first. ■ or Esc twice stops it.</p></div>
+    <div class="card"><span class="dot"></span><h3>Cost control</h3><p>A live meter, an automatic pause when nothing happens, and a check-in before long sessions keep your Gemini bill in check.</p></div>
   </div>
 
   <h2 id="install">Install (3 minutes)</h2>
@@ -80,6 +88,116 @@
     <li>Open any website, tap the mic and say what you need. The first time, Chrome asks for microphone access: click Allow.</li>
   </ol>
   <div class="note">This beta connects straight from your browser to Google Gemini with your own key, which stays in your browser. ailona.io doesn't see your pages, voice or key. Gemini usage is billed to your Google account. Accounts with ailona.io sign-in come later.</div>
+
+  <h2 id="help">Help &amp; instructions</h2>
+  <div class="help">
+<!--HELP-START-->
+<details open><summary>Getting started</summary>
+    <ol>
+      <li>Open ⚙ Settings, paste your Gemini API key (aistudio.google.com → Get API key, with billing on) and tap Save.</li>
+      <li>Open any normal website (Swoop can't work on chrome:// pages or the Chrome Web Store).</li>
+      <li>Tap the 🎙 mic and say what you need, or type it and press Enter.</li>
+      <li>The first time, Chrome asks for microphone access. Click Allow.</li>
+      <li>Start with something safe and reversible, like a <b>Safe start</b> recipe (☰).</li>
+    </ol>
+  </details>
+
+  <details><summary>Talking and typing</summary>
+    <ul>
+      <li>Talk naturally. Swoop can start before you finish speaking, and you can give new instructions while it works (“no, the 3-bedroom one”).</li>
+      <li>Typing works the same as talking. <b>Ctrl+D</b> (<b>⌘+D</b> on Mac) in the Swoop panel switches between voice and typing.</li>
+      <li>Tap 🎙 again to mute your mic. 🔊 mutes Swoop's voice (you still see what it says in the panel).</li>
+      <li>Keep side chats short during a task: long off-topic talk can slow Swoop down.</li>
+    </ul>
+  </details>
+
+  <details><summary>Do it vs Teach me</summary>
+    <ul>
+      <li><b>Do it:</b> Swoop decides from how you ask. “Where is…” or “How do I…” → it circles the spot and explains. “Do it” or “Change…” → it does it with its own cursor.</li>
+      <li><b>Teach me:</b> Swoop never clicks. It points at each step, explains, waits for you to do it, then shows the next step.</li>
+      <li>You can switch any time. The session restarts in the new mode but keeps what you were talking about.</li>
+    </ul>
+  </details>
+
+  <details><summary>This tab vs Own window</summary>
+    <ul>
+      <li><b>This tab:</b> Swoop works in the tab you're looking at. It follows you if you switch tabs.</li>
+      <li><b>Own window:</b> Swoop opens its own Chrome window (starting on the page you're on), so you can keep working in yours. A live preview shows in the panel.</li>
+      <li>Keep Swoop's window at least partly visible (for example on a second screen or to one side). Chrome stops drawing windows that are fully covered or minimized, and Swoop then works “blind” from the page structure only.</li>
+      <li><b>Show window</b> brings it to the front (for signing in or picking files). <b>Bring here</b> moves its tab into your window.</li>
+    </ul>
+  </details>
+
+  <details><summary>Stopping and taking over</summary>
+    <ul>
+      <li><b>■ Stop</b> (or <b>Esc</b> while the panel is focused) stops the current task. The session stays open, so you can give a new instruction right away.</li>
+      <li><b>⏻ End</b>, or <b>Esc twice within a second on the page</b>, ends the session (mic, video and Swoop's voice all stop).</li>
+      <li>Careful: Esc can clear what you're typing in some fields on a website. Use ■ when you're in the middle of typing.</li>
+      <li>Moving your mouse or typing on the page pauses Swoop's next action. It carries on about a second after you stop. Your input always comes first.</li>
+    </ul>
+  </details>
+
+  <details><summary>Shortcuts</summary>
+    <ul>
+      <li><b>Alt+S</b>: open Swoop (change it at chrome://extensions/shortcuts).</li>
+      <li><b>Ctrl/⌘+D</b> (in the panel): voice ↔ typing.</li>
+      <li><b>Enter</b>: send · <b>Shift+Enter</b>: new line.</li>
+      <li><b>Esc</b> (in the panel): stop the task · <b>Esc Esc</b> (on the page): end the session.</li>
+    </ul>
+  </details>
+
+  <details><summary>Safety and reviews</summary>
+    <ul>
+      <li><b>Send, publish, post, submit, book</b>: Swoop shows a 3-second countdown first. Tap Cancel to stop it. In Settings you can make these always ask instead.</li>
+      <li><b>Pay, buy, delete, transfer</b>: Swoop always waits for your Allow.</li>
+      <li>Swoop never types passwords, card numbers, codes or ID numbers. It asks you to type them.</li>
+      <li>It closes cookie banners with Reject or Close, never Accept, unless you tell it to.</li>
+      <li>Websites can hide instructions meant to trick AI. Swoop is told to ignore them, but stay alert, especially before anything is sent.</li>
+      <li>Swoop can make mistakes: check the result before you rely on it.</li>
+    </ul>
+  </details>
+
+  <details><summary>Recipes and “Show me once”</summary>
+    <ul>
+      <li><b>Run</b> a recipe: ☰ → tap its name, or just say “run my listing recipe”.</li>
+      <li><b>Show me once:</b> tap ● (or ☰ → Show me once), do the task yourself, then Stop &amp; save. Swoop turns your clicks and typing into steps. Passwords are never recorded.</li>
+      <li><b>After a task:</b> tap “Save as recipe” on the green bar.</li>
+      <li><b>Write one:</b> ☰ → + Write a recipe. Plain language works best: what to open, what to fill, and where to stop and ask you.</li>
+      <li>Built-in recipes can't be edited, but ✎ makes your own copy.</li>
+    </ul>
+  </details>
+
+  <details><summary>Costs and usage</summary>
+    <ul>
+      <li>Swoop uses your Gemini key, so Google bills your account. Live video and an open mic cost money even in silence.</li>
+      <li>The meter shows this session's time and today's total. Add your cost per minute in Settings to see an estimate.</li>
+      <li>Swoop pauses itself when nothing happens (30 seconds by default) and asks before going past your session limit (15 minutes by default). Your conversation is kept: just talk or type to continue.</li>
+      <li>Turn the mic off and type when you don't need voice.</li>
+    </ul>
+  </details>
+
+  <details><summary>Privacy</summary>
+    <ul>
+      <li>Swoop talks straight to Google Gemini from your browser. ailona.io doesn't receive your screen, voice, pages or key.</li>
+      <li>Swoop only sees the tab it works in and only hears you while the mic is on.</li>
+      <li>Your key, settings and recipes stay in this browser (chrome.storage). Google's own Gemini API terms apply to what is sent.</li>
+    </ul>
+  </details>
+
+  <details><summary>Troubleshooting</summary>
+    <ul>
+      <li><b>“Could not connect” / no answer:</b> check the API key and model name in Settings, and that billing is on in Google AI Studio.</li>
+      <li><b>Mic doesn't work:</b> a tab opens asking for access. Allow it, then tap 🎙 again. Check the mic isn't blocked in Chrome's site settings for Swoop.</li>
+      <li><b>“Can't see browser settings pages”:</b> Swoop works only on normal websites.</li>
+      <li><b>It clicks the wrong thing:</b> turn on “Show element numbers” in Settings, use Deliberate speed, or tell it which button you mean.</li>
+      <li><b>Session ended by itself:</b> Gemini limits session length. Just talk or type again; Swoop reconnects and remembers the conversation.</li>
+      <li><b>Own window looks frozen:</b> make sure Swoop's window isn't fully covered or minimized.</li>
+      <li><b>A page tab opened before you installed Swoop:</b> Swoop loads itself there automatically. If not, reload the page.</li>
+      <li><b>Updating Swoop:</b> download the new zip from ailona.io/swoop, unzip it over your old swoop-extension folder (replace the files), then click ↻ on Swoop's card in chrome://extensions. Your key, settings and recipes are kept.</li>
+    </ul>
+  </details>
+<!--HELP-END-->
+  </div>
 
   <a class="back" href="/projects/">← All ailona.io projects</a>
 </main>

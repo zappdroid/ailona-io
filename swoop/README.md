@@ -4,10 +4,21 @@ Talk to your browser: Swoop streams the current tab to the Gemini Live API (abou
 and acts in the page through a content script (click, type, select, scroll, point/teach).
 
 - `extension/` — the Manifest V3 extension (side panel UI, `live.js` Gemini Live WebSocket client, `agent.js` prompt + tools + built-in recipes, `content.js` page helper, `background.js`).
-- `build.py` — packs `extension/` into `sites/swoop/swoop-extension.zip`, the download on https://ailona.io/swoop/. **Run it after every change to the extension**, and bump `version` in `manifest.json`.
+- `build.py` — copies the panel's Help section into `sites/swoop/index.html` (between the HELP markers), and packs `extension/` into `sites/swoop/swoop-extension.zip`, the download on https://ailona.io/swoop/. **Run it after every change to the extension**, and bump `version` in `manifest.json`.
 
 Beta notes
 - The user's own Gemini API key is kept in `chrome.storage.local` and the extension connects straight to Google. Next step: ailona.io sign-in and short-lived Gemini tokens minted on the VPS so the key never reaches the browser.
 - Default model: `gemini-3.8-live` (editable in Settings). A hidden `cfg.devWsUrl` in storage points the client at a mock server for tests.
 - Safety: clicks on send/publish/pay/delete-type labels need the user's Allow; Esc twice or ■ stops; teach mode disables click/type.
 - swoop.ailona.io is already in nginx; it needs a Traefik router in `deploy/docker-compose.yml` (then a redeploy with the env vars) to go live as a subdomain.
+
+v0.2 (2026-12-30)
+- Visible Swoop cursor (Deliberate / Balanced / Fast), overlay color themes, teaching rings with notes.
+- One "Do it" mode that guides or acts from how you ask; strict "Teach me" mode.
+- "Own window": Swoop works in its own Chrome window with a live preview in the panel (keep it partly visible; Chrome doesn't paint covered/minimized windows). "Bring here" moves the tab into your window.
+- ■ stops the task and keeps the session; ⏻ / Esc twice on the page ends it; Esc in the panel stops the task; Ctrl/⌘+D toggles voice/typing.
+- Reviews: 3-second cancellable countdown for send/publish/post/submit/book (or always ask), Allow for pay/buy/delete/transfer. Never types passwords.
+- Waits for loads + DOM to settle instead of fixed sleeps; `dismiss_popups` closes banners with Reject/Close, never Accept.
+- "Show me once" recording → recipe (passwords never recorded); safe-start recipes.
+- Custom instructions; cost meter (session + today, optional $/min), auto-pause after silence, ask-to-continue after N minutes; reconnects keep the conversation (clientContent context).
+- Test hook: `window.__swoopSetWindow(id)` in the panel points it at another window (used by the Playwright tests with the mock Live server).
