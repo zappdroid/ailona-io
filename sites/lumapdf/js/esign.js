@@ -1,7 +1,7 @@
 // Signature requests, sender side: sign in, people, boxes, send, follow up. The server part is services/motion-api/sign.py.
-import { openPdfProxy } from './load.js?v=202612301908';
-import { modal, confirmBox } from './dialogs.js?v=202612301908';
-import { icon } from './icons.js?v=202612301908';
+import { openPdfProxy } from './load.js?v=202612302126';
+import { modal, confirmBox } from './dialogs.js?v=202612302126';
+import { icon } from './icons.js?v=202612302126';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const COLORS = ['#0f9f98', '#d9582f', '#5a55d6', '#b0338a', '#2f7d32', '#a56a00'];

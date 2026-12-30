@@ -1,7 +1,7 @@
 // The page a client opens from the email: 4 ID characters, read, sign, done.
-import { openPdfProxy } from './load.js?v=202612301908';
-import { signatureDialog, modal } from './dialogs.js?v=202612301908';
-import { drawPages } from './esign.js?v=202612301908';
+import { openPdfProxy } from './load.js?v=202612302126';
+import { signatureDialog, modal } from './dialogs.js?v=202612302126';
+import { drawPages } from './esign.js?v=202612302126';
 
 const $ = s => document.querySelector(s), main = $('#sg');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

@@ -23,7 +23,7 @@ function tiff(u8, base) {
     const deg = (v, r) => Array.isArray(v) && v.length >= 3 ? +((v[0] + v[1] / 60 + v[2] / 3600) * (/[SW]/.test(r) ? -1 : 1)).toFixed(6) : undefined;
     const d = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(e[0x9003] || a[0x132] || '');
     const make = s(a[0x10f]), model = s(a[0x110]);
-    const out = { camera: model && make && !model.toLowerCase().startsWith(make.split(' ')[0].toLowerCase()) ? `${make} ${model}` : model || make, make, model, lens: s(e[0xa434]), shutter: num(e[0x829a]), aperture: num(e[0x829d]), iso: num(e[0x8827]), focal: num(e[0x920a]), flash: typeof e[0x9209] === 'number' ? e[0x9209] & 1 : undefined,
+    const out = { camera: model && make && !model.toLowerCase().startsWith(make.split(' ')[0].toLowerCase()) ? `${make} ${model}` : model || make, make, model, lens: s(e[0xa434]), rend: num(e[0xa401]) || undefined, shutter: num(e[0x829a]), aperture: num(e[0x829d]), iso: num(e[0x8827]), focal: num(e[0x920a]), flash: typeof e[0x9209] === 'number' ? e[0x9209] & 1 : undefined,
       orient: num(a[0x112]) || 1, date: d && +d[1] > 1900 ? `${d[1]}-${d[2]}-${d[3]}T${d[4]}:${d[5]}:${d[6]}` : undefined, artist: s(a[0x13b]), copyright: s(a[0x8298]), desc: s(a[0x10e]), lat: deg(g[2], g[1]), lon: deg(g[4], g[3]) };
     for (const k in out) if (out[k] === undefined) delete out[k];
     return out;
