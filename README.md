@@ -9,6 +9,7 @@ One repo for the whole ailona.io suite.
 | **AILONA** | Parent technology brand (home menu) | https://ailona.io | `sites/home` |
 | **LumaPixel** | Image tools | https://lumapixel.ailona.io | `sites/lumapixel` |
 | **LumaRoom** | Photo library and developing | https://ailona.io/lumaroom/ | `sites/lumaroom` |
+| **LumaPixRoom** (trial) | LumaRoom and LumaPixel in one window | https://ailona.io/lumapixroom/ after merge | `sites/lumapixroom` |
 | **LumaMotion** | Video tools | https://lumamotion.ailona.io | `sites/lumamotion` |
 | **LumaPDF** | PDF tools | https://lumapdf.ailona.io | `sites/lumapdf` |
 | **LumaMonitor** | Token monitoring | https://lumamonitor.ailona.io | `sites/lumamonitor` |
@@ -49,6 +50,10 @@ The VPS runs the compose project `ailona` (from `deploy/docker-compose.yml`). Th
 DNS (at GoDaddy): `ailona.io`, `www` and the four app subdomains need A records → the VPS IP. Traefik issues the HTTPS certificates through Let's Encrypt.
 
 Changes to `deploy/docker-compose.yml` itself (such as a new container) are the exception: the VPS project must be updated with the new file in Hostinger, then redeployed.
+
+## LumaPixRoom
+
+`sites/lumapixroom` joins the two apps without changing either. `python3 deploy/build-lumapixroom.py` reads `sites/lumaroom` and `sites/lumapixel` and writes the combined app; run it again after either one changes. If a hook no longer fits, the script stops and names it. Written by hand: `js/pixel.js` (the bridge) and `css/pixel.css`. The big libraries are shared from the two apps' `vendor` folders. The library is separate from LumaRoom's (IndexedDB `lumapixroom`).
 
 ## LumaRoom
 
