@@ -16,6 +16,8 @@ import json, os, queue, secrets, shutil, subprocess, sys, threading, time
 from flask import Flask, abort, g, jsonify, request, send_file
 import render
 import account
+try: import sign                      # LumaPDF signature requests; its libraries arrive when the container restarts
+except ImportError as e: sign = None; print("signature requests are off:", e, flush=True)
 
 DATA = os.environ.get("MOTION_DATA", "/tmp/lumamotion")
 MB = 1024 * 1024
@@ -29,6 +31,7 @@ shutil.rmtree(DATA, ignore_errors=True)
 os.makedirs(DATA, exist_ok=True)
 app = Flask(__name__)
 app.register_blueprint(account.bp)
+if sign: app.register_blueprint(sign.bp)
 app.config["MAX_CONTENT_LENGTH"] = CHUNK + MB
 media, jobs, waiting, lock = {}, {}, queue.Queue(), threading.Lock()
 
@@ -197,6 +200,8 @@ def selftest(j, tmp):
     os.makedirs(tmp, exist_ok=True)
     SELFTEST["mail_port"] = account.mailer.port_open()
     for r in account.mailer.dns_records(): print("DNS record for", account.mailer.DOMAIN, *r, sep=" | ", flush=True)   # public values
+    try: SELFTEST["sign"] = sign.selftest() if sign else dict(ok=False, error="not loaded")
+    except Exception as e: app.logger.exception("selftest sign"); SELFTEST["sign"] = dict(ok=False, error=type(e).__name__)
     say, clip = os.path.join(tmp, "say.wav"), os.path.join(tmp, "clip.mp4")
     ff = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i"]
     try:
@@ -248,8 +253,9 @@ def worker():
 def cleaner():
     while True:
         time.sleep(300)
-        try: account.tidy()
-        except Exception: app.logger.exception("tidy")
+        for part in filter(None, (account, sign)):
+            try: part.tidy()
+            except Exception: app.logger.exception("tidy")
         now = time.time()
         busy = any(j["state"] in ("queued", "running") for j in jobs.values())
         for jid, j in list(jobs.items()):

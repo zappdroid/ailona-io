@@ -1,7 +1,7 @@
 // Modal dialogs and pop-up menus.
-import { S, uid, commit, displayRot } from './state.js?v=202612300100';
-import { refreshObjects, FONT_CSS, TEXT_PAD, fitAllText } from './viewer.js?v=202612300100';
-import { hydrateIcons } from './icons.js?v=202612300100';
+import { S, uid, commit, displayRot } from './state.js?v=202612301812';
+import { refreshObjects, FONT_CSS, TEXT_PAD, fitAllText } from './viewer.js?v=202612301812';
+import { hydrateIcons } from './icons.js?v=202612301812';
 
 const wrap = () => document.getElementById('modalWrap');
 const box = () => document.getElementById('modal');
@@ -156,12 +156,12 @@ function rememberSig(sig) {
   list.unshift(sig); storeSigs(list.slice(0, SIG_MAX)); return true;
 }
 
-export function signatureDialog() {
+export function signatureDialog({ lead, ok, save = true } = {}) {
   let mode = 'draw', upload = null, ink = 'b';
   let strokes = [], cur = null, redraw = () => {};
   const saved = loadSigs();
   const inkBtns = Object.entries(INKS).map(([k, [n, c]]) => `<button type="button" class="ink${k === ink ? ' on' : ''}" data-ink="${k}" title="${n}" aria-label="${n} ink" style="--c:${c}"></button>`).join('');
-  return modal(`<h2>Add a signature</h2><p class="lead">This places an image of your signature. It is not a certificate-based digital signature.</p>
+  return modal(`<h2>Add a signature</h2><p class="lead">${esc(lead || "This places a picture of your signature. To have someone else sign with proof, use Request signatures.")}</p>
     ${saved.length ? `<div class="sigsaved"><div class="muted sigsaved-h">Saved signatures</div><div class="sigsaved-row">${saved.map((s, i) => `<div class="sigthumb${s.ink === 'w' ? ' dark' : ''}" data-use="${i}" title="Use this signature"><canvas></canvas><button type="button" class="x" data-del="${i}" title="Forget this signature" aria-label="Forget this signature">×</button></div>`).join('')}</div></div>` : ''}
     <div class="radios" style="flex-direction:row" data-noenter>
       <label style="flex:1"><input type="radio" name="sm" value="draw" checked> Draw</label>
@@ -175,9 +175,9 @@ export function signatureDialog() {
       <div id="sigPreview" class="sigprev"></div></div>
     <div id="smUpload" hidden><label class="f">Image of your signature (PNG with a transparent background works best)<input type="file" id="sigFile" accept="image/*"></label></div>
     <div class="inkrow" id="inkRow"><span class="muted">Ink</span><div class="inks" data-noenter>${inkBtns}</div></div>
-    <label class="chk" id="saveRow"><input type="checkbox" id="sigSave" checked> Save this signature in this browser${saved.length >= SIG_MAX ? ' (replaces the oldest of 3)' : ''}</label>
+    <label class="chk" id="saveRow"><input type="checkbox" id="sigSave" ${save ? "checked" : ""}> Save this signature in this browser${saved.length >= SIG_MAX ? ' (replaces the oldest of 3)' : ''}</label>
     <div class="err" id="sigErr"></div>
-    <div class="actions"><button class="ghost" data-res="cancel">Cancel</button><button class="primary" data-res="ok">Place signature</button></div>`, {
+    <div class="actions"><button class="ghost" data-res="cancel">Cancel</button><button class="primary" data-res="ok">${esc(ok || "Place signature")}</button></div>`, {
     onOpen(m, close) {
       const $ = s => m.querySelector(s);
       const pad = $('#pad'), wrapEl = $('#padWrap');

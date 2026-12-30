@@ -66,16 +66,17 @@ def mail_ok():
     return mailer.status() if ALLOWED else "not set up"
 
 
-def send_code(to, code):
-    text = f"Your LumaMotion sign-in code is {code}\n\nIt works for {CODE_MINUTES} minutes and keeps this device signed in for {DAYS} days.\nIf you didn't ask for it, ignore this email. Nobody can sign in without the code."
-    html = f"""<div style="font-family:Arial,sans-serif;max-width:420px;margin:0 auto;padding:24px;color:#121826"><p style="letter-spacing:2px;font-weight:bold">LUMA&bull;MOTION</p><p>Your sign-in code:</p>
+def send_code(to, code, app="LumaMotion"):
+    text = f"Your {app} sign-in code is {code}\n\nIt works for {CODE_MINUTES} minutes and keeps this device signed in for {DAYS} days.\nIf you didn't ask for it, ignore this email. Nobody can sign in without the code."
+    html = f"""<div style="font-family:Arial,sans-serif;max-width:420px;margin:0 auto;padding:24px;color:#121826"><p style="letter-spacing:2px;font-weight:bold">LUMA&bull;{app[4:].upper()}</p><p>Your sign-in code:</p>
 <p style="font-size:34px;font-weight:bold;letter-spacing:8px;margin:12px 0">{code}</p><p>It works for {CODE_MINUTES} minutes and keeps this device signed in for {DAYS} days.</p><p style="color:#5a6779;font-size:13px">If you didn't ask for it, ignore this email. Nobody can sign in without the code.</p></div>"""
-    mailer.send(to, f"{code} is your LumaMotion code", text, html, reply_to=OWNERS[0])
+    mailer.send(to, f"{code} is your {app} code", text, html, reply_to=OWNERS[0], name=app)
 
 
 @bp.post("/api/motion/auth/start")
 def auth_start():
-    email = str((request.get_json(force=True, silent=True) or {}).get("email", "")).strip().lower()
+    d = request.get_json(force=True, silent=True) or {}
+    email = str(d.get("email", "")).strip().lower()
     if not re.fullmatch(r"[^@\s]{1,64}@[^@\s]{1,190}", email): return err("Type your email address")
     if mail_ok() != "ready": return err("Sign-in emails aren't switched on yet: the ailona.io mail records still need to be added at GoDaddy.", 503)
     now, ip = time.time(), request.headers.get("X-Client-IP") or request.remote_addr or "?"
@@ -94,7 +95,7 @@ def auth_start():
         if ok: sent.append(now)
         asks[ask] = dict(email=email if ok else None, hash=sha(ask + code), until=now + CODE_MINUTES * 60, tries=0)
     if ok:
-        try: send_code(email, code)
+        try: send_code(email, code, "LumaPDF" if d.get("app") == "pdf" else "LumaMotion")
         except Exception as e:
             print("mail failed:", type(e).__name__, str(e)[:300], flush=True)
             asks.pop(ask, None)
