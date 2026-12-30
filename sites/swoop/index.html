@@ -10,8 +10,8 @@
 <meta property="og:title" content="SWOOP · Talk to your browser"><meta property="og:description" content="A Chrome extension that watches your tab live and clicks, types and teaches for you, by voice or text."><meta property="og:url" content="https://ailona.io/swoop/">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="icon128.png">
-<link rel="stylesheet" href="/_shared/nav.css?v=202612301825">
-<script src="/_shared/nav.js?v=202612301825" defer></script>
+<link rel="stylesheet" href="/_shared/nav.css?v=202612301908">
+<script src="/_shared/nav.js?v=202612301908" defer></script>
 <style>
   @font-face { font-family: "Space Grotesk"; font-weight: 400; font-display: swap; src: url("/_shared/fonts/space-grotesk-latin-400-normal.woff2") format("woff2"); }
   @font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url("/_shared/fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
@@ -66,7 +66,7 @@
     <a class="btn ghost" href="#install">How to install</a>
     <a class="btn ghost" href="#help">Help</a>
   </div>
-  <p class="small" style="margin-top:12px">Version 0.2.0 · Chrome 116 or newer · needs your own Gemini API key</p>
+  <p class="small" style="margin-top:12px">Version 0.2.1 · Chrome 116 or newer · needs your own Gemini API key</p>
 
   <h2>What it does</h2>
   <div class="grid">
@@ -107,6 +107,7 @@
       <li>Talk naturally. Swoop can start before you finish speaking, and you can give new instructions while it works (“no, the 3-bedroom one”).</li>
       <li>Typing works the same as talking. <b>Ctrl+D</b> (<b>⌘+D</b> on Mac) in the Swoop panel switches between voice and typing.</li>
       <li>Tap 🎙 again to mute your mic. 🔊 mutes Swoop's voice (you still see what it says in the panel).</li>
+      <li><b>Talk from anywhere:</b> press <b>Ctrl+Shift+9</b> (<b>⌘+Shift+9</b> on Mac) even while you're in another app or window. The mic turns on with a rising chime, and Swoop wakes up if it had paused. Press it again to mute (falling chime). If the panel is closed, the shortcut opens it.</li>
       <li>Keep side chats short during a task: long off-topic talk can slow Swoop down.</li>
     </ul>
   </details>
@@ -125,6 +126,8 @@
       <li><b>Own window:</b> Swoop opens its own Chrome window (starting on the page you're on), so you can keep working in yours. A live preview shows in the panel.</li>
       <li>Keep Swoop's window at least partly visible (for example on a second screen or to one side). Chrome stops drawing windows that are fully covered or minimized, and Swoop then works “blind” from the page structure only.</li>
       <li><b>Show window</b> brings it to the front (for signing in or picking files). <b>Bring here</b> moves its tab into your window.</li>
+      <li>You can keep talking to Swoop while you work elsewhere: the panel stays in your window and the mic keeps listening. While Swoop is busy with a task in its own window, it doesn't pause for silence, so you can speak up any time. Press <b>Ctrl+Shift+9</b> from any app to turn the mic on or off.</li>
+      <li>Your mouse and typing only pause Swoop when they're in Swoop's own window, so working in yours doesn't slow it down.</li>
     </ul>
   </details>
 
@@ -139,7 +142,9 @@
 
   <details><summary>Shortcuts</summary>
     <ul>
-      <li><b>Alt+S</b>: open Swoop (change it at chrome://extensions/shortcuts).</li>
+      <li><b>Alt+S</b>: open Swoop (while Chrome is the active app).</li>
+      <li><b>Ctrl+Shift+9</b> (<b>⌘+Shift+9</b> on Mac): talk to Swoop: mic on/off, from <b>any app</b>. It reconnects Swoop if it had paused and opens the panel if it's closed.</li>
+      <li>Change shortcuts at <b>chrome://extensions/shortcuts</b>. Make sure the talk shortcut says <b>Global</b> there, so it works outside Chrome.</li>
       <li><b>Ctrl/⌘+D</b> (in the panel): voice ↔ typing.</li>
       <li><b>Enter</b>: send · <b>Shift+Enter</b>: new line.</li>
       <li><b>Esc</b> (in the panel): stop the task · <b>Esc Esc</b> (on the page): end the session.</li>
@@ -171,7 +176,8 @@
     <ul>
       <li>Swoop uses your Gemini key, so Google bills your account. Live video and an open mic cost money even in silence.</li>
       <li>The meter shows this session's time and today's total. Add your cost per minute in Settings to see an estimate.</li>
-      <li>Swoop pauses itself when nothing happens (30 seconds by default) and asks before going past your session limit (15 minutes by default). Your conversation is kept: just talk or type to continue.</li>
+      <li>Swoop pauses itself when nothing happens (30 seconds by default) and asks before going past your session limit (15 minutes by default). Your conversation is kept: talk, type or press Ctrl+Shift+9 to continue.</li>
+      <li>It doesn't pause for silence while it's busy with a task in its own window, so the mic stays open while it works.</li>
       <li>Turn the mic off and type when you don't need voice.</li>
     </ul>
   </details>
@@ -187,6 +193,7 @@
   <details><summary>Troubleshooting</summary>
     <ul>
       <li><b>“Could not connect” / no answer:</b> check the API key and model name in Settings, and that billing is on in Google AI Studio.</li>
+      <li><b>Talk shortcut does nothing outside Chrome:</b> open chrome://extensions/shortcuts and set Swoop's “Talk to Swoop” shortcut to Global. If another app already uses Ctrl+Shift+9, pick another number.</li>
       <li><b>Mic doesn't work:</b> a tab opens asking for access. Allow it, then tap 🎙 again. Check the mic isn't blocked in Chrome's site settings for Swoop.</li>
       <li><b>“Can't see browser settings pages”:</b> Swoop works only on normal websites.</li>
       <li><b>It clicks the wrong thing:</b> turn on “Show element numbers” in Settings, use Deliberate speed, or tell it which button you mean.</li>

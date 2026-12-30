@@ -1,6 +1,6 @@
 /* Finished files: full-resolution render in tiles, resize, watermark, metadata, and one ZIP for several photos. */
-import { outSize, norm } from './gl.js?v=202612301832';
-import { withExif } from './exif.js?v=202612301832';
+import { outSize, norm } from './gl.js?v=202612301908';
+import { withExif } from './exif.js?v=202612301908';
 const blobOf = (c, type, q) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('This browser could not write the file. Try a smaller size.')), type, q));
 export async function renderFile(R, p, src, o) {
   const e = norm(p.edits); if (o.sharpen) e.shp = Math.min(150, e.shp + 22);

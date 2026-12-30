@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const DEFAULTS = {
   apiKey: '', model: 'gemini-3.8-live', voice: '', custom: '',
   where: 'here', speed: 'balanced', theme: 'aqua', review: 'countdown',
-  showTags: false, autoMic: true, idle: 30, askAfter: 15, rate: '',
+  showTags: false, autoMic: true, chime: true, idle: 30, askAfter: 15, rate: '',
   teach: false, muted: false
 };
 let cfg = { ...DEFAULTS };
@@ -17,6 +17,7 @@ let glowTabId = null;
 let frameTimer = null, tickTimer = null, lastFrameSig = '', lastFrameAt = 0;
 let lastUserActive = 0, lastActivity = 0, stoppedUntil = 0, paused = false;
 let userEnded = false, reconnects = [];
+let taskActive = false, lastToolAt = 0;  // a task is running (Swoop is using tools)
 let sessionSec = 0, limitHits = 0, usage = { day: '', sec: 0 };
 let history = [];                // short lines of the conversation, replayed on reconnect
 let taskLog = [];                // what happened since the last finished task (for "Save as recipe")
@@ -225,7 +226,7 @@ function wire(l) {
     heardBuf = ''; saidBuf = '';
     if (history.length > 120) history = history.slice(-80);
   });
-  l.addEventListener('toolCall', e => { lastActivity = Date.now(); runTools(e.detail); });
+  l.addEventListener('toolCall', e => { lastActivity = lastToolAt = Date.now(); if (!e.detail.every(c => c.name === 'task_done')) taskActive = true; runTools(e.detail); });
   l.addEventListener('goAway', () => status('Gemini is renewing the session…', 'busy'));
   l.addEventListener('close', e => {
     if (live !== l) return;
@@ -243,9 +244,10 @@ function wire(l) {
 
 function endSession({ msg, clear } = {}) {
   clearInterval(frameTimer); clearInterval(tickTimer); frameTimer = tickTimer = null;
-  if (mic) { mic.stop(); mic = null; }
+  if (mic) { mic.stop(); mic = null; chime(false); }
   $('micBtn').classList.remove('on');
   speaker.flush();
+  taskActive = false;
   const l = live; live = null; l && l.close();
   $('stopBtn').disabled = true; $('endBtn').disabled = true;
   closeReview(false); $('limit').hidden = true;
@@ -260,6 +262,7 @@ function stopTask() {
   if (!live) return;
   speaker.flush();
   stoppedUntil = Date.now() + 2500;
+  taskActive = false;
   closeReview(false);
   page({ cmd: 'clear' }).catch(() => {});
   live.sendText('[The user pressed Stop. Cancel the current task right now: take no more actions, say "Stopped" and wait for new instructions.]');
@@ -272,7 +275,9 @@ function tick() {
   if (!live) return;
   if (!paused) { sessionSec++; usage.sec++; if (usage.sec % 10 === 0) saveUsage(); }
   drawMeter();
-  const busy = !$('review').hidden || !$('recBar').hidden || speaker.speaking;
+  if (taskActive && Date.now() - lastToolAt > 120000) taskActive = false; // nothing for 2 min: treat as finished
+  const ownTask = taskActive && cfg.where === 'own';      // keep listening while Swoop works in its own window
+  const busy = !$('review').hidden || !$('recBar').hidden || speaker.speaking || ownTask;
   if (busy) lastActivity = Date.now();
   if (cfg.idle > 0 && !paused && Date.now() - lastActivity > cfg.idle * 1000) {
     userEnded = true;
@@ -294,6 +299,25 @@ $('limitGo').addEventListener('click', () => {
 });
 $('limitEnd').addEventListener('click', () => exitSession());
 
+// short sound cues so you know the mic opened or closed without looking
+let cueCtx = null;
+function chime(on) {
+  if (!cfg.chime) return;
+  try {
+    cueCtx = cueCtx || new AudioContext();
+    const t0 = cueCtx.currentTime + 0.01;
+    (on ? [660, 990] : [880, 520]).forEach((f, i) => {
+      const o = cueCtx.createOscillator(), g = cueCtx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t0 + i * 0.09);
+      g.gain.linearRampToValueAtTime(0.18, t0 + i * 0.09 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.09 + 0.16);
+      o.connect(g).connect(cueCtx.destination);
+      o.start(t0 + i * 0.09); o.stop(t0 + i * 0.09 + 0.18);
+    });
+  } catch {}
+}
+
 async function startMic() {
   try {
     mic = new Mic(buf => { if (live && live.ready && !paused) live.sendAudio(buf); }, lv => {
@@ -302,6 +326,7 @@ async function startMic() {
     });
     await mic.start();
     $('micBtn').classList.add('on');
+    chime(true);
   } catch (e) {
     mic = null;
     if (/NotAllowed|NotFound|Security/.test(e.name)) {
@@ -310,11 +335,18 @@ async function startMic() {
     } else add('msg err', 'Mic error: ' + e.message);
   }
 }
-async function toggleMic() {
+async function toggleMic(fromShortcut) {
   speaker.ensure();
-  if (mic) { mic.stop(); mic = null; $('micBtn').classList.remove('on'); if (live) status('Live · mic off (type to talk)', 'live'); $('input').focus(); return; }
+  if (mic) {
+    mic.stop(); mic = null; chime(false); $('micBtn').classList.remove('on');
+    if (live) status('Live · mic off (type, or press Ctrl+Shift+9 to talk)', 'live');
+    if (!fromShortcut) $('input').focus();
+    return;
+  }
+  lastActivity = Date.now();
   try { await connect(); } catch { return; }
   if (!mic) await startMic();
+  if (fromShortcut && live) status('Listening (from your shortcut)…', 'live');
 }
 
 // ---------- reviews before risky clicks ----------
@@ -406,6 +438,7 @@ async function runTool(name, a) {
     case 'clear_pointers': return page({ cmd: 'clear' });
     case 'wait': { const s = Math.max(1, Math.min(10, Number(a.seconds) || 2)); await sleep(s * 1000); return { ok: true }; }
     case 'task_done': {
+      taskActive = false;
       action((a.success === false ? 'Could not finish: ' : 'Done: ') + a.summary, a.success === false);
       $('doneText').textContent = a.summary;
       $('doneBar').hidden = false;
@@ -446,7 +479,7 @@ $('input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftK
 function autoGrow() { const i = $('input'); i.style.height = 'auto'; i.style.height = Math.min(140, i.scrollHeight) + 'px'; }
 $('input').addEventListener('input', autoGrow);
 
-$('micBtn').addEventListener('click', toggleMic);
+$('micBtn').addEventListener('click', () => toggleMic(false));
 $('stopBtn').addEventListener('click', stopTask);
 $('endBtn').addEventListener('click', () => exitSession());
 $('muteBtn').addEventListener('click', () => {
@@ -454,7 +487,7 @@ $('muteBtn').addEventListener('click', () => {
   $('muteBtn').textContent = cfg.muted ? '🔇' : '🔊'; saveCfg();
 });
 document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); toggleMic(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); toggleMic(false); }
   else if (e.key === 'Escape') {
     if (!$('review').hidden) closeReview(false);
     else if (!['recipes', 'settings', 'editor', 'help'].every(d => $(d).hidden)) closeDrawers();
@@ -494,8 +527,8 @@ $('whereOwn').addEventListener('click', () => setWhere('own'));
 // messages from pages
 chrome.runtime.onMessage.addListener((m, sender) => {
   if (!m || m.from !== 'page') return;
-  if (m.type === 'exit' && live) exitSession('Session ended (Esc pressed twice).');
-  if (m.type === 'userActive') lastUserActive = Date.now();
+  if (m.type === 'exit' && live && sender.tab && sender.tab.id === glowTabId) exitSession('Session ended (Esc pressed twice).');
+  if (m.type === 'userActive' && sender.tab && sender.tab.id === glowTabId) lastUserActive = Date.now(); // only Swoop's tab counts
   if (m.type === 'rec' && rec && sender.tab && sender.tab.id === rec.tabId) addRecStep(m.step);
 });
 // "This tab" mode follows the tab you switch to
@@ -577,7 +610,7 @@ $('editorClose').addEventListener('click', () => openDrawer('recipes'));
 const FIELDS = ['apiKey', 'model', 'voice', 'custom', 'where', 'speed', 'theme', 'review', 'idle', 'askAfter', 'rate'];
 function fillSettings() {
   for (const f of FIELDS) $(f).value = cfg[f] ?? '';
-  $('showTags').checked = cfg.showTags; $('autoMic').checked = cfg.autoMic;
+  $('showTags').checked = cfg.showTags; $('autoMic').checked = cfg.autoMic; $('chime').checked = cfg.chime;
   $('ver').textContent = chrome.runtime.getManifest().version;
 }
 $('saveSettings').addEventListener('click', () => {
@@ -585,7 +618,7 @@ $('saveSettings').addEventListener('click', () => {
   for (const f of FIELDS) cfg[f] = $(f).value.trim();
   cfg.model = cfg.model || DEFAULTS.model;
   cfg.idle = +cfg.idle; cfg.askAfter = +cfg.askAfter;
-  cfg.showTags = $('showTags').checked; cfg.autoMic = $('autoMic').checked;
+  cfg.showTags = $('showTags').checked; cfg.autoMic = $('autoMic').checked; cfg.chime = $('chime').checked;
   saveCfg(); closeDrawers(); paintToggles(); drawMeter();
   if (live) glow(true);
   if (JSON.stringify([cfg.apiKey, cfg.model, cfg.voice, cfg.custom, cfg.where]) !== before) restart('Settings saved.');
@@ -639,6 +672,15 @@ $('saveRecipe').addEventListener('click', () => {
   taskLog = [];
 });
 
+// link to the background, which relays the global talk shortcut
+let port = null;
+function linkBackground() {
+  port = chrome.runtime.connect({ name: 'panel' });
+  port.onMessage.addListener(m => { if (m && m.type === 'toggleMic') toggleMic(true); });
+  port.onDisconnect.addListener(() => setTimeout(linkBackground, 200)); // the service worker restarted
+  if (myWindowId) port.postMessage({ windowId: myWindowId });
+}
+
 // test hook: lets automated tests point the panel at another window
 window.__swoopSetWindow = id => { myWindowId = id; };
 
@@ -646,6 +688,7 @@ window.__swoopSetWindow = id => { myWindowId = id; };
 (async () => {
   myWindowId = (await chrome.windows.getCurrent()).id;
   await load();
+  linkBackground();
   paintToggles(); drawMeter();
   if (!cfg.apiKey) status('First, add your Gemini API key in Settings ⚙', 'err');
 })();

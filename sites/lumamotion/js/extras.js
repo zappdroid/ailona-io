@@ -1,11 +1,11 @@
 // The deeper menu commands: panels (Media Browser, History, Markers, Scopes), guides, nesting, sync, match frame,
 // adjustment layers, paste attributes, rendered ranges, saved workspaces and custom shortcuts.
-import * as K from './core.js?v=202612301825';
-import * as M from './media.js?v=202612301825';
-import * as E from './engine.js?v=202612301825';
-import * as C from './cloud.js?v=202612301825';
-import * as X from './export.js?v=202612301825';
-import * as Src from './source.js?v=202612301825';
+import * as K from './core.js?v=202612301908';
+import * as M from './media.js?v=202612301908';
+import * as E from './engine.js?v=202612301908';
+import * as C from './cloud.js?v=202612301908';
+import * as X from './export.js?v=202612301908';
+import * as Src from './source.js?v=202612301908';
 const { S, on, emit, commit, clamp } = K, ls = (k, d) => { try { return JSON.parse(localStorage[k]) ?? d; } catch { return d; } }, put = (k, v) => { try { localStorage[k] = JSON.stringify(v); } catch { } };
 const COLORS = ['#7bd88f', '#ff6b57', '#ffd166', '#5ff6ec', '#8fa2ff', '#ff8ad0', '#ffffff'];
 
