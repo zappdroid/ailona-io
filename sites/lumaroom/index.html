@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LumaRoom — photo library and developing · ailona.io</title>
+<meta name="description" content="LumaRoom by ailona.io. Import, sort, rate and keyword your photos, then develop them without touching the originals. Runs in your browser; photos never leave your device.">
+<meta name="theme-color" content="#141517">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='6' fill='%235ff6ec'/%3E%3Cpath d='M7 23l6-9 4 5 3-3 5 7z' fill='%230b0e16'/%3E%3Ccircle cx='21' cy='10' r='2.6' fill='%230b0e16'/%3E%3C/svg%3E">
+<link rel="canonical" href="https://ailona.io/lumaroom/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="ailona.io">
+<meta property="og:title" content="LumaRoom — photo library and developing"><meta property="og:description" content="Sort, rate and keyword your photos, then develop them without touching the originals."><meta property="og:url" content="https://ailona.io/lumaroom/">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="/_shared/nav.css?v=202612301443">
+<script src="/_shared/nav.js?v=202612301443" defer></script>
+<link rel="stylesheet" href="css/app.css?v=202612301443">
+</head>
+<body data-mod="library" data-mode="grid">
+<header class="top">
+  <button class="ib only-m" data-act="left" data-ic="panel" title="Catalog and presets"></button>
+  <div data-ailona-nav data-compact></div>
+  <strong class="mark">LUMA<i>•</i>ROOM</strong>
+  <nav class="mods" aria-label="Modules"><button data-act="library">Library</button><button data-act="develop">Develop</button></nav>
+  <span class="grow"></span>
+  <button class="ib" data-act="undo" data-ic="undo" title="Undo (Ctrl+Z)"></button>
+  <button class="ib" data-act="redo" data-ic="redo" title="Redo (Ctrl+Shift+Z)"></button>
+  <button class="ib hide-m" data-act="help" data-ic="keys" title="Shortcuts (?)"></button>
+  <button class="ib hide-m" data-act="theme" data-ic="moon" title="Light or dark"></button>
+  <button class="ghost" data-act="import"><span data-ic="plus"></span><span class="hide-m">Import</span></button>
+  <button class="primary" data-act="export"><span data-ic="up"></span><span class="hide-m">Export</span></button>
+</header>
+<main>
+  <aside id="left" class="panel" aria-label="Catalog"></aside>
+  <section id="center">
+    <div id="filter"></div>
+    <div id="stage">
+      <div id="grid" tabindex="0" aria-label="Photos"></div>
+      <div id="loupe" hidden><canvas id="cv"></canvas><div id="info"></div><div id="tagb" hidden>Before</div><div id="cropbox" hidden></div><div id="wait" hidden>Loading photo…</div></div>
+      <div id="compare" hidden></div>
+      <div id="survey" hidden></div>
+      <div id="people" hidden></div>
+      <div id="empty" hidden></div>
+    </div>
+    <div id="bar"></div>
+  </section>
+  <aside id="right" class="panel" aria-label="Photo settings"></aside>
+</main>
+<footer id="strip" aria-label="Filmstrip"></footer>
+<div id="scrim"></div><div id="menu" hidden></div><div id="toast" role="status"></div><div id="dropper" hidden><b>Drop to import</b></div>
+<dialog id="dlg"></dialog>
+<input type="file" id="files" multiple hidden accept="image/*,.cr2,.cr3,.nef,.nrw,.arw,.sr2,.dng,.raf,.orf,.rw2,.pef,.srw,.3fr,.iiq,.rwl">
+<input type="file" id="folder" webkitdirectory hidden><input type="file" id="xmp" accept=".xmp" multiple hidden><input type="file" id="backup" accept=".json" hidden>
+<script type="module" src="js/app.js?v=202612301443"></script>
+</body>
+</html>

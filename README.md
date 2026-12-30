@@ -8,6 +8,7 @@ One repo for the whole ailona.io suite.
 |---|---|---|---|
 | **AILONA** | Parent technology brand (home menu) | https://ailona.io | `sites/home` |
 | **LumaPixel** | Image tools | https://lumapixel.ailona.io | `sites/lumapixel` |
+| **LumaRoom** | Photo library and developing | https://ailona.io/lumaroom/ | `sites/lumaroom` |
 | **LumaMotion** | Video tools | https://lumamotion.ailona.io | `sites/lumamotion` |
 | **LumaPDF** | PDF tools | https://lumapdf.ailona.io | `sites/lumapdf` |
 | **LumaMonitor** | Token monitoring | https://lumamonitor.ailona.io | `sites/lumamonitor` |
@@ -20,6 +21,7 @@ Every app also answers on the parent domain as a path (`ailona.io/lumapixel/` an
 sites/
   home/          neural-network header + tool menu (canvas, no dependencies)
   lumapixel/     app folders: each is a static site root for now
+  lumaroom/
   lumamotion/
   lumapdf/
   lumamonitor/
@@ -47,6 +49,21 @@ The VPS runs the compose project `ailona` (from `deploy/docker-compose.yml`). Th
 DNS (at GoDaddy): `ailona.io`, `www` and the four app subdomains need A records → the VPS IP. Traefik issues the HTTPS certificates through Let's Encrypt.
 
 Changes to `deploy/docker-compose.yml` itself (such as a new container) are the exception: the VPS project must be updated with the new file in Hostinger, then redeployed.
+
+## LumaRoom
+
+`sites/lumaroom` is the photo library and developer. It runs entirely in the browser: originals, previews and edits are stored in IndexedDB on the visitor's device and nothing is uploaded. Edits are a recipe kept beside the original, applied by a WebGL 2 shader.
+
+| File | Does |
+|---|---|
+| `js/app.js` | library, develop panels, crop, compare, survey, shortcuts |
+| `js/gl.js` | the develop engine: edit defaults, crop geometry, shaders |
+| `js/exif.js` | camera data, the JPEG preview inside RAW files, metadata written on export |
+| `js/export.js` | full-size export, watermark, ZIP |
+| `js/presets.js` | built-in presets and the Lightroom `.xmp` reader |
+| `js/db.js` | browser storage |
+
+RAW files are edited from the JPEG preview the camera stored in them, not from sensor data.
 
 ## LumaMotion
 

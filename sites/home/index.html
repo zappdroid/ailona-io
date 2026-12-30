@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ailona.io — choose your tool</title>
-<meta name="description" content="ailona.io — LumaPixel image tools, LumaMotion video tools, LumaPDF PDF tools and LumaMonitor token monitoring.">
+<meta name="description" content="ailona.io — LumaPixel image tools, LumaRoom photo library and developing, LumaMotion video tools, LumaPDF PDF tools and LumaMonitor token monitoring.">
 <link rel="canonical" href="https://ailona.io/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ailona.io">
 <meta property="og:title" content="ailona.io — choose your tool">
-<meta property="og:description" content="LumaPixel image tools, LumaMotion video tools, LumaPDF PDF tools and LumaMonitor token monitoring.">
+<meta property="og:description" content="LumaPixel image tools, LumaRoom photo library and developing, LumaMotion video tools, LumaPDF PDF tools and LumaMonitor token monitoring.">
 <meta property="og:url" content="https://ailona.io/">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="/_shared/nav.css?v=202612300100">
-<script src="/_shared/nav.js?v=202612300100" defer></script>
+<link rel="stylesheet" href="/_shared/nav.css?v=202612301443">
+<script src="/_shared/nav.js?v=202612301443" defer></script>
 <style>
   @font-face { font-family: "Space Grotesk"; font-weight: 400; font-display: swap; src: url("fonts/space-grotesk-latin-400-normal.woff2") format("woff2"); }
   @font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url("fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
@@ -36,7 +36,7 @@
 <body>
 <header class="hero" id="hero">
   <div data-ailona-nav data-fixed data-context="home"></div>
-  <h1 class="sr">ailona.io — choose your tool: LumaPixel, LumaMotion, LumaPDF, LumaMonitor</h1>
+  <h1 class="sr">ailona.io — choose your tool: LumaPixel, LumaRoom, LumaMotion, LumaPDF, LumaMonitor</h1>
   <canvas id="net" aria-hidden="true"></canvas>
   <nav id="tools" aria-label="ailona tools"></nav>
 </header>
@@ -48,6 +48,7 @@
    ============================================================ */
 const TOOLS = [
   { name: "LUMA•PIXEL",   sub: "Image tools",      href: "https://lumapixel.ailona.io" },
+  { name: "LUMA•ROOM",    sub: "Photo library",    href: "https://ailona.io/lumaroom/" },
   { name: "LUMA•MOTION",  sub: "Video tools",      href: "https://lumamotion.ailona.io" },
   { name: "LUMA•PDF",     sub: "PDF tools",        href: "https://lumapdf.ailona.io" },
   { name: "LUMA•MONITOR", sub: "Token monitoring", href: "https://lumamonitor.ailona.io" },
@@ -142,10 +143,13 @@ let nodes = [], edges = [], dust = [], dustEdges = [], buttons = [], bgCanvas = 
 let view = { W: 0, H: 0, dpr: 1, s: 1, ox: 0, oy: 0, portrait: false };
 
 function buttonLayout(portrait) {
-  if (!portrait) return [[400, 600], [700, 420], [990, 650], [1270, 430], [1540, 640]];
+  if (!portrait) {   // pull the row in when a squarer window crops the sides of the scene
+    const k = Math.min(1, (view.W / view.s - 200) / 1290);
+    return [[325, 600], [580, 410], [835, 655], [1095, 420], [1355, 650], [1605, 430]].map(([x, y]) => [VW / 2 + (x - VW / 2) * k, y]);
+  }
   // portrait: stack them in the visible central strip
   const visW = view.W / view.s, x0 = (VW - visW) / 2;
-  return [[x0 + visW * .2, 240], [x0 + visW * .3, 410], [x0 + visW * .2, 580], [x0 + visW * .3, 750], [x0 + visW * .2, 920]];
+  return [0, 1, 2, 3, 4, 5].map(i => [x0 + visW * (i % 2 ? .3 : .2), 215 + i * 145]);
 }
 
 function build() {
