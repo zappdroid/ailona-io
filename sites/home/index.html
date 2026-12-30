@@ -164,10 +164,13 @@ let view = { W: 0, H: 0, dpr: 1, s: 1, ox: 0, oy: 0, portrait: false };
 
 function buttonLayout(portrait) {
   // positions are shares of the visible screen, so the hubs always use the whole space
-  const spots = portrait ? [[.19, .22], [.80, .54], [.20, .76]] : [[.20, .34], [.52, .66], [.76, .30]];
+  const spots = portrait ? [[.19, .22], [.80, .54], [.20, .76]] : [[.18, .42], [.55, .34], [.70, .77]];
   const w = view.W / view.s, h = view.H / view.s;
   return spots.map(([u, v]) => [(VW - w) / 2 + u * w, (VH - h) / 2 + v * h]);
 }
+
+// text goes to the left of a hub only when it wouldn't fit on its right
+const flips = b => b.bx > VW / 2 && V(b.bx, 0)[0] + 290 > view.W;
 
 function build() {
   const r = rng(20261213);
@@ -191,7 +194,7 @@ function build() {
     let x = c[0] + gauss(r) * c[2] * .55, y = c[1] + gauss(r) * c[3] * .55;
     x = clamp(x, -80, VW + 80); y = clamp(y, -60, VH + 60);
     if (buttons.some(b => {   // keep clear of the hubs and of the text beside them
-      const flip = b.bx > VW / 2 && (view.portrait || b.bx > VW * .7), side = (x - b.bx) * (flip ? -1 : 1) * view.s, up = Math.abs(y - b.by) * view.s;
+      const flip = flips(b), side = (x - b.bx) * (flip ? -1 : 1) * view.s, up = Math.abs(y - b.by) * view.s;
       return Math.hypot(b.bx - x, b.by - y) < 70 || (side > 0 && side < 270 && up < 36);
     })) { i--; continue; }
     add(x, y, Math.pow(r(), 0.8));
@@ -271,7 +274,7 @@ function buildLinks() {
   buttons.forEach((b, i) => {
     const T = b.tool, el = document.createElement("div"), tag = T.apps ? "button" : "a";
     const at = T.apps ? `type="button" aria-expanded="false" aria-controls="drop${i}"` : `href="${T.href}"`;
-    el.className = "hub" + (b.bx > VW / 2 && (view.portrait || b.bx > VW * .7) ? " flip" : "");
+    el.className = "hub" + (flips(b) ? " flip" : "");
     el.innerHTML = `<${tag} class="hit" ${at}><span class="node"></span><span class="txt"><b>${T.name}</b><small>${T.sub.replace("&", "&amp;")}</small></span></${tag}>`
       + (T.apps ? `<div class="drop" id="drop${i}"><div>${T.apps.map(a => `<a href="${a.href}"><b>${a.name}</b><small>${a.sub}</small></a>`).join("")}</div></div>` : "");
     const main = el.firstChild, open = v => { if (!T.apps) return; el.classList.toggle("open", v); main.setAttribute("aria-expanded", v); };
