@@ -37,7 +37,7 @@ media/                 header renders (MP4 loop, preview still)
 
 ## Home header
 
-`sites/home/index.html` is a self-contained canvas scene. The aqua nodes are the tool buttons. Hovering one makes the network pump like a heartbeat and shows the tool's name.
+`sites/home/index.html` is a self-contained canvas scene. The three aqua nodes are Luma Images (opens a menu with LumaPixel, LumaRoom and LumaMotion), LumaPDF and Swoop. Hovering one makes the network pump like a heartbeat and its text grow. The same app list is in the shared brand menu (`sites/shared/nav.js`).
 Edit the `TOOLS` list at the top of the script to rename tools, change subtitles or links.
 
 Render mode: `index.html?capture=1` exposes `window.__frame(t)`, which draws a deterministic 1920×1080 frame (16 s seamless loop, 4 s per tool) for exporting video or GIF.

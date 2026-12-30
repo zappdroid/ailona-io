@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ailona.io — choose your tool</title>
-<meta name="description" content="ailona.io — LumaPixel image tools, LumaRoom photo library and developing, LumaMotion video tools, LumaPDF PDF tools and LumaMonitor token monitoring.">
+<meta name="description" content="ailona.io — Luma Images for photo and video (LumaPixel, LumaRoom, LumaMotion), LumaPDF for PDFs and Swoop, an AI agent you talk to.">
 <link rel="canonical" href="https://ailona.io/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ailona.io">
 <meta property="og:title" content="ailona.io — choose your tool">
-<meta property="og:description" content="LumaPixel image tools, LumaRoom photo library and developing, LumaMotion video tools, LumaPDF PDF tools and LumaMonitor token monitoring.">
+<meta property="og:description" content="Luma Images for photo and video (LumaPixel, LumaRoom, LumaMotion), LumaPDF for PDFs and Swoop, an AI agent you talk to.">
 <meta property="og:url" content="https://ailona.io/">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="/_shared/nav.css?v=202612302007">
-<script src="/_shared/nav.js?v=202612302007" defer></script>
+<link rel="stylesheet" href="/_shared/nav.css?v=202612302019">
+<script src="/_shared/nav.js?v=202612302019" defer></script>
 <style>
   @font-face { font-family: "Space Grotesk"; font-weight: 400; font-display: swap; src: url("fonts/space-grotesk-latin-400-normal.woff2") format("woff2"); }
   @font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url("fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
@@ -23,10 +23,30 @@
   .hero { position: relative; width: 100%; height: 100vh; height: 100svh; min-height: 520px; overflow: hidden; }
   #net { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
-  /* Invisible hit targets that sit on the aqua nodes: keyboard focus + screen readers + clicks */
-  .node-link { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%;
-               outline: none; -webkit-tap-highlight-color: transparent; }
-  .node-link:focus-visible { box-shadow: 0 0 0 2px rgba(95, 246, 236, .55); }
+  /* Hubs: the glowing ball is drawn on the canvas; the hit area, text and menu are HTML on top of it */
+  .hub { position: absolute; width: 0; height: 0; z-index: 2; }
+  .hub:hover, .hub:focus-within, .hub.open { z-index: 5; }
+  .hit { position: absolute; left: -34px; top: -34px; display: flex; align-items: center; gap: 4px; min-height: 68px; padding: 0; border: 0; background: none;
+         color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+  .node { flex: none; width: 68px; height: 68px; border-radius: 50%; }
+  .txt { display: block; width: max-content; max-width: min(300px, calc(100vw - 150px)); padding: 6px 10px 6px 4px; transform-origin: left center; transition: transform .25s ease; text-shadow: 0 0 8px #04050a, 0 0 18px #04050a, 0 0 2px #04050a; }
+  .txt b { display: block; font-weight: 600; font-size: 17px; letter-spacing: .2em; color: #effffd; white-space: nowrap; }
+  .txt small { display: block; margin-top: 4px; font-size: 13px; line-height: 1.35; letter-spacing: .03em; color: rgba(214,244,246,.86); }
+  .hub:hover .txt, .hub:focus-within .txt, .hub.open .txt { transform: scale(1.15); }
+  .hub:hover .txt b, .hub:focus-within .txt b, .hub.open .txt b { color: #5ff6ec; }
+  .hit:focus-visible .node { box-shadow: 0 0 0 2px rgba(95,246,236,.7); }
+  .flip .hit { left: auto; right: -34px; flex-direction: row-reverse; text-align: right; }
+  .flip .txt { transform-origin: right center; padding: 6px 4px 6px 10px; }
+  .drop { position: absolute; left: 38px; top: 26px; padding-top: 14px; width: 252px; opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity .18s, transform .18s, visibility 0s .18s; }
+  .flip .drop { left: auto; right: 38px; }
+  .open .drop { opacity: 1; visibility: visible; transform: none; transition: opacity .18s, transform .18s; }
+  .drop > div { padding: 8px; border-radius: 14px; background: rgba(10,14,26,.92); border: 1px solid rgba(95,246,236,.2); box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+  .drop a { display: block; padding: 9px 12px; border-radius: 9px; color: #e8f6f7; text-decoration: none; outline: none; }
+  .drop b { display: block; font-size: 15px; font-weight: 600; letter-spacing: .02em; }
+  .drop small { display: block; margin-top: 2px; font-size: 13px; color: rgba(214,238,240,.7); }
+  .drop a:hover, .drop a:focus-visible { background: rgba(95,246,236,.1); } .drop a:hover b, .drop a:focus-visible b { color: #5ff6ec; }
+  @media (max-width: 600px) { .txt b { font-size: 15px; letter-spacing: .16em; } }
+  @media (prefers-reduced-motion: reduce) { .txt, .drop { transition: none; } }
   .hero .ai-nav-fixed { top: clamp(30px, 3.4vw, 50px); left: clamp(36px, 3.9vw, 66px); }
   .hero .ai-home { font-size: clamp(22px, 2.1vw, 34px); letter-spacing: 2px; }
   .capture .ai-nav { display: none; }
@@ -36,7 +56,7 @@
 <body>
 <header class="hero" id="hero">
   <div data-ailona-nav data-fixed data-context="home"></div>
-  <h1 class="sr">ailona.io — choose your tool: LumaPixel, LumaRoom, LumaMotion, LumaPDF, LumaMonitor, Swoop</h1>
+  <h1 class="sr">ailona.io — choose your tool: Luma Images (LumaPixel, LumaRoom, LumaMotion), LumaPDF, Swoop</h1>
   <canvas id="net" aria-hidden="true"></canvas>
   <nav id="tools" aria-label="ailona tools"></nav>
 </header>
@@ -47,12 +67,12 @@
    Edit TOOLS to change names, subtitles and links.
    ============================================================ */
 const TOOLS = [
-  { name: "LUMA•PIXEL",   sub: "Image tools",      href: "https://lumapixel.ailona.io" },
-  { name: "LUMA•ROOM",    sub: "Photo library",    href: "https://ailona.io/lumaroom/" },
-  { name: "LUMA•MOTION",  sub: "Video tools",      href: "https://lumamotion.ailona.io" },
-  { name: "LUMA•PDF",     sub: "PDF tools",        href: "https://lumapdf.ailona.io" },
-  { name: "LUMA•MONITOR", sub: "Token monitoring", href: "https://lumamonitor.ailona.io" },
-  { name: "SWOOP",        sub: "Browser agent",    href: "https://ailona.io/swoop/" },
+  { name: "LUMA•IMAGES", sub: "Photo & Video", apps: [
+    { name: "LumaPixel",  sub: "Layers and retouching",      href: "https://lumapixel.ailona.io" },
+    { name: "LumaRoom",   sub: "Photo library and developing", href: "https://ailona.io/lumaroom/" },
+    { name: "LumaMotion", sub: "Video editor",               href: "https://lumamotion.ailona.io" } ] },
+  { name: "LUMA•PDF", sub: "PDF tools", href: "https://lumapdf.ailona.io" },
+  { name: "SWOOP", sub: "AI agent computing by talking", href: "https://ailona.io/swoop/" },
 ];
 const NAME_PX = 29;   // tool name size (was 34; 15% smaller). Subtitle stays 15 px.
 
@@ -144,8 +164,7 @@ let view = { W: 0, H: 0, dpr: 1, s: 1, ox: 0, oy: 0, portrait: false };
 
 function buttonLayout(portrait) {
   // positions are shares of the visible screen, so the hubs always use the whole space
-  const spots = portrait ? [[.17, .19], [.82, .30], [.20, .425], [.80, .55], [.18, .675], [.81, .80]]
-                         : [[.13, .60], [.29, .25], [.43, .72], [.59, .31], [.73, .76], [.87, .40]];
+  const spots = portrait ? [[.19, .22], [.80, .54], [.20, .76]] : [[.20, .34], [.52, .66], [.76, .30]];
   const w = view.W / view.s, h = view.H / view.s;
   return spots.map(([u, v]) => [(VW - w) / 2 + u * w, (VH - h) / 2 + v * h]);
 }
@@ -171,7 +190,10 @@ function build() {
     const c = i < 70 ? clusters[0] : i < 140 ? clusters[1] : clusters[2];
     let x = c[0] + gauss(r) * c[2] * .55, y = c[1] + gauss(r) * c[3] * .55;
     x = clamp(x, -80, VW + 80); y = clamp(y, -60, VH + 60);
-    if (buttons.some(b => Math.hypot(b.bx - x, b.by - y) < 70)) { i--; continue; }
+    if (buttons.some(b => {   // keep clear of the hubs and of the text beside them
+      const flip = b.bx > VW / 2 && (view.portrait || b.bx > VW * .7), side = (x - b.bx) * (flip ? -1 : 1) * view.s, up = Math.abs(y - b.by) * view.s;
+      return Math.hypot(b.bx - x, b.by - y) < 70 || (side > 0 && side < 270 && up < 36);
+    })) { i--; continue; }
     add(x, y, Math.pow(r(), 0.8));
   }
   // out-of-focus foreground orbs (depth, like the reference)
@@ -241,16 +263,29 @@ function buildBackground() {
   g.fillStyle = vg; g.fillRect(0, 0, W, H);
 }
 
+/* Each hub is real HTML over the canvas: the round hit area, its text and, for a group, its menu.
+   Hovering or focusing any part makes the network beat. */
 function buildLinks() {
   if (CAPTURE) return;
   nav.innerHTML = "";
-  buttons.forEach(b => {
-    const a = document.createElement("a");
-    a.className = "node-link"; a.href = b.tool.href; a.setAttribute("aria-label", `${b.tool.name} — ${b.tool.sub}`);
-    a.addEventListener("focus", () => b.focus = true); a.addEventListener("blur", () => b.focus = false);
-    nav.appendChild(a); b.el = a;
+  buttons.forEach((b, i) => {
+    const T = b.tool, el = document.createElement("div"), tag = T.apps ? "button" : "a";
+    const at = T.apps ? `type="button" aria-expanded="false" aria-controls="drop${i}"` : `href="${T.href}"`;
+    el.className = "hub" + (b.bx > VW / 2 && (view.portrait || b.bx > VW * .7) ? " flip" : "");
+    el.innerHTML = `<${tag} class="hit" ${at}><span class="node"></span><span class="txt"><b>${T.name}</b><small>${T.sub.replace("&", "&amp;")}</small></span></${tag}>`
+      + (T.apps ? `<div class="drop" id="drop${i}"><div>${T.apps.map(a => `<a href="${a.href}"><b>${a.name}</b><small>${a.sub}</small></a>`).join("")}</div></div>` : "");
+    const main = el.firstChild, open = v => { if (!T.apps) return; el.classList.toggle("open", v); main.setAttribute("aria-expanded", v); };
+    el.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { b.focus = true; open(true); } });
+    el.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { b.focus = false; open(false); } });
+    el.addEventListener("focusin", () => b.focus = true);
+    el.addEventListener("focusout", e => { if (!el.contains(e.relatedTarget)) { b.focus = false; open(false); } });
+    if (T.apps) main.addEventListener("click", e => { const mouse = e.detail && matchMedia("(hover: hover)").matches; open(mouse || !el.classList.contains("open")); b.focus = el.classList.contains("open"); });
+    el.addEventListener("keydown", e => { if (e.key === "Escape") { open(false); main.focus(); } });
+    b.close = () => { open(false); b.focus = false; };
+    nav.appendChild(el); b.el = el;
   });
 }
+document.addEventListener("pointerdown", e => buttons.forEach(b => { if (b.close && !b.el.contains(e.target)) b.close(); }));
 
 /* ---------- layout / resize ---------- */
 function resize() {
@@ -290,17 +325,15 @@ function frame(t, dt) {
   // hover strengths + beat clocks
   if (CAPTURE) scripted(t).forEach((st, i) => { buttons[i].h = st.h; buttons[i].tb = st.tb; });
   else buttons.forEach(b => {
-    const [sx, sy] = V(b.x, b.y);
-    const hit = Math.max(30, 26 * s * 1.9);
-    const want = (Math.hypot(pointer.x - sx, pointer.y - sy) < hit || b.focus) ? 1 : 0;
+    const want = b.focus ? 1 : 0;
     if (want && b.h < 0.02) b.tb = 0;
     b.h += (want - b.h) * Math.min(1, dt * (want ? 3.2 : 2.2));
     b.tb += dt;
   });
-  if (!CAPTURE) canvas.style.cursor = buttons.some(b => b.h > .5 && !b.focus) ? "pointer" : "default";
 
   // node positions: periodic drift + heartbeat push away from hovered hubs
   for (const n of nodes) {
+    if (n.kind === "button" && n.focus && !CAPTURE && n.y !== undefined) { n.pulse = 0; n.hold = 1; continue; }   // a hub holds still while its text or menu is in use
     let x = n.bx + Math.sin(ph * n.kx + n.px) * n.ax, y = n.by + Math.cos(ph * n.ky + n.py) * n.ay;
     n.pulse = 0;
     for (const b of buttons) {
@@ -312,6 +345,7 @@ function frame(t, dt) {
       const push = 28 * local * Math.exp(-d / 560) * (d / (d + 90));
       x += dx / d * push; y += dy / d * push;
     }
+    if (n.hold > .01) { n.hold *= .96; x = lerp(x, n.x, n.hold); y = lerp(y, n.y, n.hold); }   // and then glides back into its drift
     n.x = x; n.y = y;
   }
 
@@ -411,7 +445,7 @@ function frame(t, dt) {
 
   // aqua hub buttons
   for (const b of buttons) drawHub(b, t, ph);
-  for (const b of buttons) drawLabel(b);
+  if (CAPTURE) for (const b of buttons) drawLabel(b);
   drawChrome(t);
 
   // keep hit targets on the hubs
@@ -572,7 +606,7 @@ function drawChrome(t) {
   ctx.font = `500 ${13 * s}px "Space Grotesk", system-ui, sans-serif`;
   ctx.globalAlpha = anyHover ? .35 : .6;
   ctx.fillStyle = "#cfe9ea";
-  ctx.fillText(CAPTURE ? "SELECT A TOOL" : touchOnly ? "TAP A NODE TO ENTER" : "HOVER A NODE · CLICK TO ENTER", W / 2, H - 44 * s);
+  ctx.fillText(CAPTURE ? "SELECT A TOOL" : touchOnly ? "TAP A NODE" : "HOVER A NODE · CLICK TO ENTER", W / 2, H - 44 * s);
   ctx.restore();
 }
 
