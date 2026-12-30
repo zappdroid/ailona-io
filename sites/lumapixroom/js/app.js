@@ -1,15 +1,15 @@
 /* LumaRoom: library and develop. Originals are never changed; each photo keeps an edit recipe that the engine applies on the fly. */
-import * as db from './db.js?v=202612301949';
-import { readExif, readHeic, rawPreview, RAW } from './exif.js?v=202612301949';
-import { Engine, fresh, norm, clone, edited, GEO, LOCAL, frame, outSize, toSource, cropOk, fitCrop, refit, regionFn, turn, flip, curveFn, HUES } from './gl.js?v=202612301949';
-import { PRESETS, readXmp } from './presets.js?v=202612301949';
-import { renderFile, zip, save, writeXmp, gallery } from './export.js?v=202612301949';
-import { PROFILES, profileById, readCube } from './profiles.js?v=202612301949';
-import { findLines, solve, findFringe } from './upright.js?v=202612301949';
-import { tools, newMask } from './tools.js?v=202612301949';
-import * as raws from './raw.js?v=202612301949';
-import { pixel } from './pixel.js?v=202612301949';
-import * as lenses from './lenses.js?v=202612301949';
+import * as db from './db.js?v=202612301952';
+import { readExif, readHeic, rawPreview, RAW } from './exif.js?v=202612301952';
+import { Engine, fresh, norm, clone, edited, GEO, LOCAL, frame, outSize, toSource, cropOk, fitCrop, refit, regionFn, turn, flip, curveFn, HUES } from './gl.js?v=202612301952';
+import { PRESETS, readXmp } from './presets.js?v=202612301952';
+import { renderFile, zip, save, writeXmp, gallery } from './export.js?v=202612301952';
+import { PROFILES, profileById, readCube } from './profiles.js?v=202612301952';
+import { findLines, solve, findFringe } from './upright.js?v=202612301952';
+import { tools, newMask } from './tools.js?v=202612301952';
+import * as raws from './raw.js?v=202612301952';
+import { pixel } from './pixel.js?v=202612301952';
+import * as lenses from './lenses.js?v=202612301952';
 
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -325,7 +325,7 @@ function setPerson(ks, name) {                                          // gives
 }
 async function findFaces() {
   const ps = [...S.photos.values()].filter(p => !p.video && !p.copy && !p.fd); let stop = false, n = 0; const D = dialog(`<h2>Finding faces</h2><p id="ffn">Loading the face models, 14 MB the first time…</p><progress max="${ps.length}" value="0"></progress><div class="dlgb"><button class="ghost" data-x>Stop</button></div>`, () => { stop = true; });
-  try { const F = await import('./faces.js?v=202612301949'); await F.load(); const known = [...S.photos.values()].flatMap(p => p.faces || []);
+  try { const F = await import('./faces.js?v=202612301952'); await F.load(); const known = [...S.photos.values()].flatMap(p => p.faces || []);
     for (const [i, p] of ps.entries()) { if (stop) break; $('#ffn').textContent = `${i + 1} of ${ps.length}: ${p.name}`; $('progress', D).value = i; const b = await preview(p), fs = await F.find(b); for (const f of fs) { const [x, y, w, h] = f.b, W = b.width, H = b.height, s = Math.max(w * W, h * H) * 1.5, c = document.createElement('canvas'); c.width = c.height = 150; c.getContext('2d').drawImage(b, (x + w / 2) * W - s / 2, (y + h / 2) * H - s / 2, s, s, 0, 0, 150, 150); f.t = c.toDataURL('image/jpeg', .8); }
       F.group(fs, known, uid); for (const f of fs) { const same = known.find(k => k.c === f.c && k.n); if (same) { f.n = same.n; p.people = [...new Set([...(p.people || []), same.n])]; } known.push(f); } p.faces = fs; p.fd = 1; n += fs.length; await db.put('photos', persist(p)); await new Promise(r => setTimeout(r)); }
   } catch (e) { console.error(e); onX = null; D.close(); all(); return toast('Face finding could not start here: ' + (e.message || e), 6000); } onX = null; D.close(); all(); toast(n ? `Found ${n} face${n > 1 ? 's' : ''}` : 'No faces found');

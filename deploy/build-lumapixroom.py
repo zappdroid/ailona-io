@@ -64,6 +64,7 @@ requestAnimationFrame(()=>requestAnimationFrame(()=>H.ready({
  get dirty(){return DOCDIRTY},get name(){return S.name},
  get layered(){return S.layers.length>1||S.layers.some(L=>L.m||L.sf&&L.sf.list.length||(L.op??100)<100)}})))}}
 """
+p = sub(p, 'phone styles', '</head>', '<style>/* LumaPixRoom, phones only: no overlapping labels in the narrow bars */@media(max-width:820px){#docname,#opt .mh,#sth{display:none!important}#menus,#menus>*,#pnbtn,#status>*{flex:none!important}#menubar #pnbtn{position:sticky;right:0;margin-left:auto;background:var(--pn)}}</style></head>')
 i = p.rfind('}\n</script></body></html>')
 if i < 0: sys.exit('Hook "end of LumaPixel" does not fit.')
 wr(f'{O}/pixel.html', p[:i] + HOOK.lstrip('\n') + p[i:])
