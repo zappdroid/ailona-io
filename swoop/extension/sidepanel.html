@@ -10,31 +10,50 @@
 <header>
   <div class="brand"><span class="orb"></span><span class="word">SWOOP</span><span class="by">by ailona.io</span></div>
   <div class="hdr-actions">
+    <button id="helpBtn" class="icon" title="Help">?</button>
     <button id="recipesBtn" class="icon" title="Recipes">☰</button>
     <button id="settingsBtn" class="icon" title="Settings">⚙</button>
   </div>
 </header>
 
-<div class="modes" role="tablist">
-  <button id="modeDo" class="mode on" role="tab" title="Swoop does the task for you">Do it</button>
-  <button id="modeTeach" class="mode" role="tab" title="Swoop points and explains, you click">Teach me</button>
+<div class="seg" role="tablist" aria-label="Mode">
+  <button id="modeDo" class="on" title="Swoop guides or does it, depending on how you ask">Do it</button>
+  <button id="modeTeach" title="Swoop only points and explains, you click">Teach me</button>
+</div>
+<div class="seg small" role="tablist" aria-label="Where Swoop works">
+  <button id="whereHere" class="on" title="Swoop works in the tab you're looking at">This tab</button>
+  <button id="whereOwn" title="Swoop works in its own window, so you can keep using yours">Own window</button>
 </div>
 
-<div id="status" class="status"><span class="led"></span><span id="statusText">Ready. Tap the mic or type a task.</span></div>
+<div id="status" class="status"><span class="led"></span><span id="statusText">Ready. Tap the mic or type a task.</span><span id="meter" class="meter" title="Time used: this session · today"></span></div>
+
+<div id="preview" class="preview" hidden>
+  <img id="previewImg" alt="Live view of Swoop's window">
+  <div class="pv-bar"><span id="previewTitle" class="pv-title">Swoop's window</span><button id="showWin">Show window</button><button id="bringHere" title="Move Swoop's tab into your window">Bring here</button></div>
+</div>
 
 <main id="log" aria-live="polite">
   <div class="hello">
-    <p><b>Talk to your browser.</b> Swoop watches this tab live and can click, type and scroll for you, or point and explain in Teach mode.</p>
-    <p class="muted">Try: “Find 2-bedroom rentals in Dubai Marina on Property Finder” or “Show me how to create a post in Canva”.</p>
-    <p class="muted">Stop anytime: the ■ button, or press Esc twice on the page.</p>
+    <p><b>Talk to your browser.</b> Swoop watches the page live and can click, type and scroll for you, or point and explain.</p>
+    <p class="muted">Try: “Find 2-bedroom rentals in Dubai Marina on Property Finder” or “Where do I change the language here?”</p>
+    <p class="muted">■ stops the task · Esc twice ends the session · <a href="#" id="helpLink">Help</a></p>
   </div>
 </main>
 
-<div id="confirm" class="confirm" hidden>
-  <p id="confirmText"></p>
-  <div class="row"><button id="confirmYes" class="primary">Allow</button><button id="confirmNo">Block</button></div>
+<div id="review" class="card warn" hidden>
+  <p id="reviewText"></p>
+  <div id="reviewBar" class="bar"><span></span></div>
+  <div class="row"><button id="reviewYes" class="primary">Allow</button><button id="reviewNo">Cancel</button></div>
 </div>
-
+<div id="limit" class="card warn" hidden>
+  <p id="limitText"></p>
+  <div class="row"><button id="limitGo" class="primary">Continue</button><button id="limitEnd">End session</button></div>
+</div>
+<div id="recBar" class="card rec" hidden>
+  <p><b>● Recording.</b> Do the task yourself in the tab. Swoop writes down each click and field.</p>
+  <ol id="recSteps" class="recsteps"></ol>
+  <div class="row"><button id="recStop" class="primary">Stop &amp; save</button><button id="recCancel">Cancel</button></div>
+</div>
 <div id="doneBar" class="donebar" hidden>
   <span id="doneText"></span>
   <button id="saveRecipe">Save as recipe</button>
@@ -46,37 +65,159 @@
     <button id="sendBtn" type="submit" class="icon send" title="Send">➤</button>
   </form>
   <div class="controls">
-    <button id="micBtn" class="mic" title="Start talking"><span class="ring"></span><span class="glyph">🎙</span></button>
-    <button id="stopBtn" class="stop" title="Stop Swoop" disabled>■</button>
     <button id="muteBtn" class="icon small" title="Mute Swoop's voice">🔊</button>
+    <button id="stopBtn" class="stop" title="Stop the current task (Esc in this panel)" disabled>■</button>
+    <button id="micBtn" class="mic" title="Talk (Ctrl/⌘+D switches voice and typing)"><span class="ring"></span><span class="glyph">🎙</span></button>
+    <button id="endBtn" class="end" title="End the session (Esc twice on the page)" disabled>⏻</button>
+    <button id="recBtn" class="icon small" title="Show me once: record a task">●</button>
   </div>
 </footer>
 
 <aside id="recipes" class="drawer" hidden>
-  <div class="drawer-hd"><b>Recipes</b><button id="recipesClose" class="icon">✕</button></div>
-  <p class="muted">Tasks you do often. Do one once, then tap “Save as recipe”. Tap a recipe to run it.</p>
+  <div class="drawer-hd"><b>Recipes</b><button class="icon close">✕</button></div>
+  <p class="muted">Tasks you do often. Tap one to run it. Make your own by recording it (“Show me once”), saving a finished task, or writing the steps.</p>
   <ul id="recipeList"></ul>
-  <button id="newRecipe" class="ghost">+ New recipe</button>
+  <div class="row"><button id="recFromDrawer" class="ghost">● Show me once</button><button id="newRecipe" class="ghost">+ Write a recipe</button></div>
 </aside>
 
 <aside id="editor" class="drawer" hidden>
   <div class="drawer-hd"><b id="editorTitle">Recipe</b><button id="editorClose" class="icon">✕</button></div>
   <label>Name<input id="recName" maxlength="60"></label>
-  <label>Steps for Swoop<textarea id="recSteps" rows="12"></textarea></label>
+  <label>Steps for Swoop<textarea id="recText" rows="14"></textarea></label>
   <div class="row"><button id="recSave" class="primary">Save</button><button id="recDelete" class="danger">Delete</button></div>
 </aside>
 
 <aside id="settings" class="drawer" hidden>
-  <div class="drawer-hd"><b>Settings</b><button id="settingsClose" class="icon">✕</button></div>
+  <div class="drawer-hd"><b>Settings</b><button class="icon close">✕</button></div>
+  <h4>Gemini</h4>
   <label>Gemini API key<input id="apiKey" type="password" autocomplete="off" placeholder="From aistudio.google.com"></label>
   <p class="muted small">Stored only in this browser. Get one at aistudio.google.com → Get API key (billing on).</p>
   <label>Live model<input id="model" placeholder="gemini-3.8-live"></label>
   <label>Voice<select id="voice"><option value="">Default</option><option>Puck</option><option>Charon</option><option>Kore</option><option>Fenrir</option><option>Aoede</option><option>Leda</option><option>Orus</option><option>Zephyr</option></select></label>
-  <label class="check"><input id="confirmRisky" type="checkbox" checked> Ask me before send / publish / pay / delete clicks</label>
+  <label>Custom instructions<textarea id="custom" rows="4" placeholder="E.g. I'm a broker at Better Homes. Use Property Finder's agent portal. Always reply in Spanish."></textarea></label>
+  <h4>How Swoop works</h4>
+  <label>Where Swoop works<select id="where"><option value="here">The tab I'm looking at</option><option value="own">Its own window (I keep using mine)</option></select></label>
+  <label>Action speed<select id="speed"><option value="deliberate">Deliberate (easy to follow)</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label>
+  <label>Cursor &amp; highlight color<select id="theme"><option value="aqua">Aqua</option><option value="coral">Coral</option><option value="violet">Violet</option><option value="lime">Lime</option><option value="gold">Gold</option></select></label>
+  <label>Before send / publish / post clicks<select id="review"><option value="countdown">3-second countdown I can cancel</option><option value="ask">Always ask me (Allow button)</option></select></label>
+  <p class="muted small">Pay, buy, delete and transfer clicks always need your Allow.</p>
   <label class="check"><input id="showTags" type="checkbox"> Show element numbers on the page (helps accuracy)</label>
   <label class="check"><input id="autoMic" type="checkbox" checked> Turn on the mic when a session starts</label>
+  <h4>Cost control</h4>
+  <label>Pause when nothing happens for<select id="idle"><option value="30">30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="0">Never</option></select></label>
+  <label>Ask before continuing after<select id="askAfter"><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option><option value="0">Never ask</option></select></label>
+  <label>My cost per minute, optional (USD)<input id="rate" type="number" min="0" step="0.001" placeholder="e.g. 0.02 — shows an estimate"></label>
   <div class="row"><button id="saveSettings" class="primary">Save</button></div>
   <p class="muted small">Version <span id="ver"></span></p>
+</aside>
+
+<aside id="help" class="drawer help" hidden>
+  <div class="drawer-hd"><b>Help</b><button class="icon close">✕</button></div>
+
+  <details open><summary>Getting started</summary>
+    <ol>
+      <li>Open ⚙ Settings, paste your Gemini API key (aistudio.google.com → Get API key, with billing on) and tap Save.</li>
+      <li>Open any normal website (Swoop can't work on chrome:// pages or the Chrome Web Store).</li>
+      <li>Tap the 🎙 mic and say what you need, or type it and press Enter.</li>
+      <li>The first time, Chrome asks for microphone access. Click Allow.</li>
+      <li>Start with something safe and reversible, like a <b>Safe start</b> recipe (☰).</li>
+    </ol>
+  </details>
+
+  <details><summary>Talking and typing</summary>
+    <ul>
+      <li>Talk naturally. Swoop can start before you finish speaking, and you can give new instructions while it works (“no, the 3-bedroom one”).</li>
+      <li>Typing works the same as talking. <b>Ctrl+D</b> (<b>⌘+D</b> on Mac) in the Swoop panel switches between voice and typing.</li>
+      <li>Tap 🎙 again to mute your mic. 🔊 mutes Swoop's voice (you still see what it says in the panel).</li>
+      <li>Keep side chats short during a task: long off-topic talk can slow Swoop down.</li>
+    </ul>
+  </details>
+
+  <details><summary>Do it vs Teach me</summary>
+    <ul>
+      <li><b>Do it:</b> Swoop decides from how you ask. “Where is…” or “How do I…” → it circles the spot and explains. “Do it” or “Change…” → it does it with its own cursor.</li>
+      <li><b>Teach me:</b> Swoop never clicks. It points at each step, explains, waits for you to do it, then shows the next step.</li>
+      <li>You can switch any time. The session restarts in the new mode but keeps what you were talking about.</li>
+    </ul>
+  </details>
+
+  <details><summary>This tab vs Own window</summary>
+    <ul>
+      <li><b>This tab:</b> Swoop works in the tab you're looking at. It follows you if you switch tabs.</li>
+      <li><b>Own window:</b> Swoop opens its own Chrome window (starting on the page you're on), so you can keep working in yours. A live preview shows in the panel.</li>
+      <li>Keep Swoop's window at least partly visible (for example on a second screen or to one side). Chrome stops drawing windows that are fully covered or minimized, and Swoop then works “blind” from the page structure only.</li>
+      <li><b>Show window</b> brings it to the front (for signing in or picking files). <b>Bring here</b> moves its tab into your window.</li>
+    </ul>
+  </details>
+
+  <details><summary>Stopping and taking over</summary>
+    <ul>
+      <li><b>■ Stop</b> (or <b>Esc</b> while the panel is focused) stops the current task. The session stays open, so you can give a new instruction right away.</li>
+      <li><b>⏻ End</b>, or <b>Esc twice within a second on the page</b>, ends the session (mic, video and Swoop's voice all stop).</li>
+      <li>Careful: Esc can clear what you're typing in some fields on a website. Use ■ when you're in the middle of typing.</li>
+      <li>Moving your mouse or typing on the page pauses Swoop's next action. It carries on about a second after you stop. Your input always comes first.</li>
+    </ul>
+  </details>
+
+  <details><summary>Shortcuts</summary>
+    <ul>
+      <li><b>Alt+S</b>: open Swoop (change it at chrome://extensions/shortcuts).</li>
+      <li><b>Ctrl/⌘+D</b> (in the panel): voice ↔ typing.</li>
+      <li><b>Enter</b>: send · <b>Shift+Enter</b>: new line.</li>
+      <li><b>Esc</b> (in the panel): stop the task · <b>Esc Esc</b> (on the page): end the session.</li>
+    </ul>
+  </details>
+
+  <details><summary>Safety and reviews</summary>
+    <ul>
+      <li><b>Send, publish, post, submit, book</b>: Swoop shows a 3-second countdown first. Tap Cancel to stop it. In Settings you can make these always ask instead.</li>
+      <li><b>Pay, buy, delete, transfer</b>: Swoop always waits for your Allow.</li>
+      <li>Swoop never types passwords, card numbers, codes or ID numbers. It asks you to type them.</li>
+      <li>It closes cookie banners with Reject or Close, never Accept, unless you tell it to.</li>
+      <li>Websites can hide instructions meant to trick AI. Swoop is told to ignore them, but stay alert, especially before anything is sent.</li>
+      <li>Swoop can make mistakes: check the result before you rely on it.</li>
+    </ul>
+  </details>
+
+  <details><summary>Recipes and “Show me once”</summary>
+    <ul>
+      <li><b>Run</b> a recipe: ☰ → tap its name, or just say “run my listing recipe”.</li>
+      <li><b>Show me once:</b> tap ● (or ☰ → Show me once), do the task yourself, then Stop &amp; save. Swoop turns your clicks and typing into steps. Passwords are never recorded.</li>
+      <li><b>After a task:</b> tap “Save as recipe” on the green bar.</li>
+      <li><b>Write one:</b> ☰ → + Write a recipe. Plain language works best: what to open, what to fill, and where to stop and ask you.</li>
+      <li>Built-in recipes can't be edited, but ✎ makes your own copy.</li>
+    </ul>
+  </details>
+
+  <details><summary>Costs and usage</summary>
+    <ul>
+      <li>Swoop uses your Gemini key, so Google bills your account. Live video and an open mic cost money even in silence.</li>
+      <li>The meter shows this session's time and today's total. Add your cost per minute in Settings to see an estimate.</li>
+      <li>Swoop pauses itself when nothing happens (30 seconds by default) and asks before going past your session limit (15 minutes by default). Your conversation is kept: just talk or type to continue.</li>
+      <li>Turn the mic off and type when you don't need voice.</li>
+    </ul>
+  </details>
+
+  <details><summary>Privacy</summary>
+    <ul>
+      <li>Swoop talks straight to Google Gemini from your browser. ailona.io doesn't receive your screen, voice, pages or key.</li>
+      <li>Swoop only sees the tab it works in and only hears you while the mic is on.</li>
+      <li>Your key, settings and recipes stay in this browser (chrome.storage). Google's own Gemini API terms apply to what is sent.</li>
+    </ul>
+  </details>
+
+  <details><summary>Troubleshooting</summary>
+    <ul>
+      <li><b>“Could not connect” / no answer:</b> check the API key and model name in Settings, and that billing is on in Google AI Studio.</li>
+      <li><b>Mic doesn't work:</b> a tab opens asking for access. Allow it, then tap 🎙 again. Check the mic isn't blocked in Chrome's site settings for Swoop.</li>
+      <li><b>“Can't see browser settings pages”:</b> Swoop works only on normal websites.</li>
+      <li><b>It clicks the wrong thing:</b> turn on “Show element numbers” in Settings, use Deliberate speed, or tell it which button you mean.</li>
+      <li><b>Session ended by itself:</b> Gemini limits session length. Just talk or type again; Swoop reconnects and remembers the conversation.</li>
+      <li><b>Own window looks frozen:</b> make sure Swoop's window isn't fully covered or minimized.</li>
+      <li><b>A page tab opened before you installed Swoop:</b> Swoop loads itself there automatically. If not, reload the page.</li>
+      <li><b>Updating Swoop:</b> download the new zip from ailona.io/swoop, unzip it over your old swoop-extension folder (replace the files), then click ↻ on Swoop's card in chrome://extensions. Your key, settings and recipes are kept.</li>
+    </ul>
+  </details>
 </aside>
 
 <script type="module" src="sidepanel.js"></script>

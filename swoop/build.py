@@ -16,4 +16,14 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
             info.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(info, f.read_bytes())
 shutil.copyfile(ext / 'icons' / 'icon128.png', site / 'icon128.png')
+
+# Copy the panel's Help section into the website page so both always match.
+import re
+panel = (ext / 'sidepanel.html').read_text()
+help_html = re.search(r'<aside id="help"[^>]*>.*?</div>(.*?)</aside>', panel, re.S).group(1).strip()
+page = site / 'index.html'
+html = page.read_text()
+html = re.sub(r'(<!--HELP-START-->).*?(<!--HELP-END-->)', lambda m: m.group(1) + '\n' + help_html + '\n' + m.group(2), html, flags=re.S)
+html = re.sub(r'Version \d+\.\d+\.\d+ ·', f'Version {version} ·', html)
+page.write_text(html)
 print(f'Built {out.relative_to(here.parent)} (v{version}, {out.stat().st_size // 1024} KB)')

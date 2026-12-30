@@ -12,8 +12,8 @@
 <meta property="og:description" content="LumaPixel image tools, LumaRoom photo library and developing, LumaMotion video tools, LumaPDF PDF tools and LumaMonitor token monitoring.">
 <meta property="og:url" content="https://ailona.io/">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="/_shared/nav.css?v=202612301812">
-<script src="/_shared/nav.js?v=202612301812" defer></script>
+<link rel="stylesheet" href="/_shared/nav.css?v=202612302001">
+<script src="/_shared/nav.js?v=202612302001" defer></script>
 <style>
   @font-face { font-family: "Space Grotesk"; font-weight: 400; font-display: swap; src: url("fonts/space-grotesk-latin-400-normal.woff2") format("woff2"); }
   @font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url("fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
@@ -36,7 +36,7 @@
 <body>
 <header class="hero" id="hero">
   <div data-ailona-nav data-fixed data-context="home"></div>
-  <h1 class="sr">ailona.io — choose your tool: LumaPixel, LumaRoom, LumaMotion, LumaPDF, LumaMonitor</h1>
+  <h1 class="sr">ailona.io — choose your tool: LumaPixel, LumaRoom, LumaMotion, LumaPDF, LumaMonitor, Swoop</h1>
   <canvas id="net" aria-hidden="true"></canvas>
   <nav id="tools" aria-label="ailona tools"></nav>
 </header>
@@ -143,13 +143,11 @@ let nodes = [], edges = [], dust = [], dustEdges = [], buttons = [], bgCanvas = 
 let view = { W: 0, H: 0, dpr: 1, s: 1, ox: 0, oy: 0, portrait: false };
 
 function buttonLayout(portrait) {
-  if (!portrait) {   // pull the row in when a squarer window crops the sides of the scene
-    const k = Math.min(1, (view.W / view.s - 200) / 1290);
-    return [[325, 600], [580, 410], [835, 655], [1095, 420], [1355, 650], [1605, 430]].map(([x, y]) => [VW / 2 + (x - VW / 2) * k, y]);
-  }
-  // portrait: stack them in the visible central strip
-  const visW = view.W / view.s, x0 = (VW - visW) / 2;
-  return [0, 1, 2, 3, 4, 5].map(i => [x0 + visW * (i % 2 ? .3 : .2), 215 + i * 145]);
+  // positions are shares of the visible screen, so the hubs always use the whole space
+  const spots = portrait ? [[.17, .19], [.82, .30], [.20, .425], [.80, .55], [.18, .675], [.81, .80]]
+                         : [[.13, .60], [.29, .25], [.43, .72], [.59, .31], [.73, .76], [.87, .40]];
+  const w = view.W / view.s, h = view.H / view.s;
+  return spots.map(([u, v]) => [(VW - w) / 2 + u * w, (VH - h) / 2 + v * h]);
 }
 
 function build() {
@@ -168,7 +166,7 @@ function build() {
     add(x, y, 1, "button", { tool: TOOLS[i], i, h: 0, tb: 0, focus: false, ax: 6, ay: 6 }));
 
   // main glass network: two clusters + scatter, like the reference
-  const clusters = [[560, 580, 440, 280], [1300, 500, 460, 300], [960, 540, 950, 480]];
+  const clusters = [[520, 540, 620, 470], [1400, 540, 620, 470], [960, 540, 1050, 620]];
   for (let i = 0; i < 185; i++) {
     const c = i < 70 ? clusters[0] : i < 140 ? clusters[1] : clusters[2];
     let x = c[0] + gauss(r) * c[2] * .55, y = c[1] + gauss(r) * c[3] * .55;
@@ -497,7 +495,7 @@ function placeLabels() {
     return { x0: x - r, x1: x + r, y0: y - r, y1: y + r }; });
   for (const b of buttons) {
     const [x] = V(b.bx, b.by);
-    const pref = view.portrait || x < view.W * .7 ? "right" : "left";
+    const pref = x < view.W * (view.portrait ? .5 : .7) ? "right" : "left";
     const order = [pref, pref === "right" ? "left" : "right", "below", "above"];
     let pick = null;
     for (const side of order) {
