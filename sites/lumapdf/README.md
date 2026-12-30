@@ -11,4 +11,6 @@ Browser-only PDF editor for lumapdf.ailona.io. Static files, no build step: PDF.
 
 Server tools (`services/pdf-api`, PyMuPDF): true edits of original text, OCR, and compression (`/api/pdf/compress`: photos resampled to the dpi they are drawn at + optimized JPEG, fonts subset, streams re-deflated; levels basic/recommended/strong or an exact target size).
 
-Not yet: PDF→Word/Excel, password encryption, certificate signatures.
+Signature requests: `js/esign.js` (sender), `sign/` + `js/signpage.js` (client), `css/esign.css`; server in `services/motion-api/sign.py`, which explains the security model.
+
+Not yet: PDF→Word/Excel, password encryption, phone codes, UAE Pass.

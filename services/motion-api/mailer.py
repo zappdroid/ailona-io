@@ -64,11 +64,12 @@ def port_open():
     except Exception as e: return type(e).__name__
 
 
-def send(to, subject, text, html, reply_to):
+def send(to, subject, text, html, reply_to, name="LumaMotion", files=()):
     m = email.message.EmailMessage()
-    m["From"], m["To"], m["Subject"], m["Reply-To"] = f"LumaMotion <{FROM}>", to, subject, reply_to
+    m["From"], m["To"], m["Subject"], m["Reply-To"] = f"{name} <{FROM}>", to, subject, reply_to
     m["Date"], m["Message-ID"], m["Auto-Submitted"] = email.utils.formatdate(), email.utils.make_msgid(domain=DOMAIN), "auto-generated"
     m.set_content(text); m.add_alternative(html, subtype="html")
+    for fn, data in files: m.add_attachment(data, maintype="application", subtype="pdf", filename=fn)
     raw = re.sub(rb"\r?\n", b"\r\n", m.as_bytes())
     raw = dkim.sign(raw, SELECTOR.encode(), DOMAIN.encode(), key(), include_headers=[b"from", b"to", b"subject", b"date", b"message-id", b"reply-to"]) + raw
     if TEST: hosts = [TEST.split(":")]

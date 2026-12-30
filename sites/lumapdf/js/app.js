@@ -1,12 +1,12 @@
 // LumaPDF — app shell: home screen, toolbar, page sidebar, menus, shortcuts and file I/O.
-import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, docSnap, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612300100';
-import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612300100';
-import * as V from './viewer.js?v=202612300100';
-import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612300100';
-import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf, compressPdf, estimateCompress } from './export.js?v=202612300100';
-import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog, compressDialog, compressResultDialog } from './dialogs.js?v=202612300100';
-import { saveSession, loadSession, clearSession } from './session.js?v=202612300100';
-import { icon, hydrateIcons } from './icons.js?v=202612300100';
+import { S, on, emit, commit, undo, redo, canUndo, canRedo, isDirty, docSnap, resetHistory, uid, addAsset, pageById, pageIndex, objById, displayRot } from './state.js?v=202612301812';
+import { hooks as loadHooks, filesToPages, acceptsFile, readImage, blankPage, openPdfProxy, textItems, pdfjsLib, clearTextCache } from './load.js?v=202612301812';
+import * as V from './viewer.js?v=202612301812';
+import { initProps, render as renderProps, forceRender as forcePropsRender, focusNote, hooks as propHooks } from './props.js?v=202612301812';
+import { buildPdf, subsetPdf, renderToImages, extractText, zip, ExportError, ocrPdf, compressPdf, estimateCompress } from './export.js?v=202612301812';
+import { modal, confirmBox, askPassword, menu, signatureDialog, watermarkDialog, pageNumbersDialog, splitDialog, imagesDialog, blankSizeDialog, compressDialog, compressResultDialog } from './dialogs.js?v=202612301812';
+import { saveSession, loadSession, clearSession } from './session.js?v=202612301812';
+import { icon, hydrateIcons } from './icons.js?v=202612301812';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -35,6 +35,8 @@ try { setTheme(localStorage.getItem('lumapdf-theme') || 'dark'); } catch { setTh
 const HOME_TOOLS = [
   { icon: 'text', t: 'Edit PDF', d: 'Change the original text, add text, images, shapes and whiteout.', go: 'open', tab: 'edit' },
   { icon: 'signature', t: 'Fill & sign', d: 'Fill in form fields and place your signature.', go: 'open', tab: 'edit', tool: 'signature' },
+  { icon: 'send', t: 'Request signatures', d: 'Email a PDF to clients to sign, then get it back sealed with a signing record.', go: 'open', tab: 'edit', after: 'esign' },
+  { icon: 'shield', t: 'Sent for signature', d: 'See who has signed, send a new link, download the sealed copy.', go: 'esignlist' },
   { icon: 'merge', t: 'Merge PDF', d: 'Combine several PDFs and images into one file.', go: 'open', tab: 'pages', multi: true },
   { icon: 'compress', t: 'Compress PDF', d: 'Make a PDF up to 95% smaller without visible quality loss.', go: 'open', tab: 'document', after: 'compress' },
   { icon: 'split', t: 'Split PDF', d: 'Break a PDF into parts by range or every N pages.', go: 'open', tab: 'pages', after: 'split' },
@@ -55,6 +57,7 @@ function buildHome() {
   $('#toolsGrid').onclick = e => {
     const b = e.target.closest('[data-ht]'); if (!b) return;
     const t = HOME_TOOLS[+b.dataset.ht];
+    if (t.go === 'esignlist') return runAction('esignlist');
     pendingIntent = t;
     if (t.go === 'blank') return startBlank();
     const inp = $('#fileOpen');
@@ -95,6 +98,7 @@ async function pickTool(files) {
   return t && t.go === 'images' ? { ...t, tab: 'edit' } : t;
 }
 async function runTool(t) {
+  if (t.go === 'esignlist') return runAction('esignlist');
   if (t.go === 'blank' || t.go === 'images') {
     const ok = await confirmBox(t.t, `This closes "${S.name}" and starts a new document. Download it first if you want to keep your changes.`, t.go === 'blank' ? 'New blank PDF' : 'Choose images');
     if (!ok) return;
@@ -229,7 +233,7 @@ async function saveNow() {
 const T = (id, label, ic, key) => ({ id, label, icon: ic || id, key });
 const A = (act, label, ic) => ({ act, label, icon: ic });
 const TABS = {
-  edit: { label: 'Edit', items: [T('select', 'Select', 'select', 'V'), T('textsel', 'Select text', 'textsel'), '|', T('text', 'Add text', 'text', 'T'), T('edittext', 'Edit text', 'edittext', 'E'), T('image', 'Image', 'image', 'I'), T('signature', 'Sign', 'signature', 'S'), T('whiteout', 'Whiteout', 'whiteout', 'W'), '|', T('rect', 'Rectangle', 'rect', 'R'), T('ellipse', 'Ellipse', 'ellipse', 'O'), T('line', 'Line', 'line', 'L'), T('arrow', 'Arrow', 'arrow', 'A'), T('pen', 'Draw', 'pen', 'P'), '|', T('link', 'Link', 'link', 'K'), '|', A('ocr', 'Recognize text', 'scan')] },
+  edit: { label: 'Edit', items: [T('select', 'Select', 'select', 'V'), T('textsel', 'Select text', 'textsel'), '|', T('text', 'Add text', 'text', 'T'), T('edittext', 'Edit text', 'edittext', 'E'), T('image', 'Image', 'image', 'I'), T('signature', 'Sign', 'signature', 'S'), A('esign', 'Request signatures', 'send'), T('whiteout', 'Whiteout', 'whiteout', 'W'), '|', T('rect', 'Rectangle', 'rect', 'R'), T('ellipse', 'Ellipse', 'ellipse', 'O'), T('line', 'Line', 'line', 'L'), T('arrow', 'Arrow', 'arrow', 'A'), T('pen', 'Draw', 'pen', 'P'), '|', T('link', 'Link', 'link', 'K'), '|', A('ocr', 'Recognize text', 'scan')] },
   annotate: { label: 'Annotate', items: [T('select', 'Select', 'select', 'V'), T('textsel', 'Select text', 'textsel'), '|', T('highlight', 'Highlight', 'highlight', 'H'), T('underline', 'Underline', 'underline', 'U'), T('strike', 'Strikeout', 'strike', 'X'), T('note', 'Sticky note', 'note', 'N'), '|', T('pen', 'Draw', 'pen', 'P'), T('rect', 'Box', 'rect', 'R'), T('ellipse', 'Circle', 'ellipse', 'O'), T('arrow', 'Arrow', 'arrow', 'A'), T('text', 'Text', 'text', 'T')] },
   forms: { label: 'Forms', items: [T('select', 'Select', 'select', 'V'), '|', T('ftext', 'Text field', 'ftext'), T('fcheck', 'Checkbox', 'fcheck'), T('fradio', 'Radio', 'fradio'), T('fdrop', 'Dropdown', 'fdrop'), T('flist', 'List box', 'flist'), T('fsubmit', 'Submit', 'fsubmit'), T('freset', 'Reset', 'freset'), '|', A('download-flat', 'Flatten & save', 'download')] },
   pages: { label: 'Pages', items: [A('pg-blank', 'Blank page', 'pageplus'), A('pg-insert', 'Insert file', 'filein'), '|', A('pg-rotl', 'Rotate left', 'rotl'), A('pg-rotr', 'Rotate right', 'rotr'), A('pg-up', 'Move up', 'up'), A('pg-down', 'Move down', 'down'), A('pg-dup', 'Duplicate', 'copy'), A('pg-delete', 'Delete', 'trash'), '|', A('pg-extract', 'Extract', 'extract'), A('split', 'Split', 'split')] },
@@ -583,7 +587,7 @@ V.hooks.onNoText = () => offerOcr(false);
 async function imagePagesToSource(pages) {
   const imgs = pages.filter(p => !p.src);
   if (!imgs.length) return;
-  const { PDFDocument } = await import('../vendor/pdf-lib.esm.min.js');
+  const { PDFDocument } = await import('../vendor/pdf-lib.esm.min.js?v=202612301812');
   const doc = await PDFDocument.create();
   for (const p of imgs) {
     const o = S.doc.objects.find(q => q.page === p.id && q.type === 'image' && q.w >= p.w * 0.9);
@@ -676,6 +680,8 @@ async function runAction(act, el) {
     case 'pg-down': movePages(1); break;
     case 'pg-blank': insertBlank(); break;
     case 'pg-insert': $('#fileAdd').value = ''; $('#fileAdd').click(); break;
+    case 'esign': { const b = await build({ flattenForms: true }); if (b) (await import('./esign.js?v=202612301812')).openSend(b, safeName(), toast); break; }
+    case 'esignlist': (await import('./esign.js?v=202612301812')).openList(toast); break;
     case 'pg-extract': extractPages(); break;
     case 'split': doSplit(); break;
     case 'watermark': await watermarkDialog(async f => { const im = await readImage(f); return { ...im, assetId: addAsset(im.bytes, im.mime, im.w, im.h) }; }); break;
