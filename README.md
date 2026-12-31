@@ -59,6 +59,7 @@ Changes to `deploy/docker-compose.yml` itself (such as a new container) are the 
 | `js/app.js` | library, develop panels, crop, compare, survey, shortcuts |
 | `js/gl.js` | the develop engine: edit defaults, crop geometry, shaders |
 | `js/exporter.js` | export window, presets, batch export |
+| `js/cloud.js` | Google Drive, Google Photos and sharing |
 | `js/exif.js` | camera data, the JPEG preview inside RAW files, metadata written on export |
 | `js/tools.js` | healing brush, brush, gradients, guides on the photo |
 | `js/upright.js` | finds straight lines and solves perspective, measures colour fringing |
@@ -100,10 +101,10 @@ Sign-in codes are sent by the VPS itself as `login@ailona.io` (`mailer.py`). The
 
 After each start the service tests itself (a 1080p render and a spoken sentence). Results: https://lumamotion.ailona.io/api/motion/health
 
-## Google Drive and Google Photos (LumaPixel)
+## Google Drive and Google Photos (LumaPixel and LumaRoom)
 
 `sites/shared/google.js` signs in, opens Google's own file window, and uploads. It needs two public values at the top of that file: `clientId` and `apiKey`. While they are empty, the Google menu items explain that setup is missing.
 
-In Google Cloud, one project needs: the Google Drive, Google Picker, Photos Library and Photos Picker APIs turned on; an OAuth client of type Web application with the origins `https://ailona.io` and `https://lumapixel.ailona.io`; and an API key limited to those websites and to the Picker and Drive APIs. Scopes: `drive.file`, `photospicker.mediaitems.readonly`, `photoslibrary.appendonly`, `photoslibrary.readonly.appcreateddata`.
+In Google Cloud, one project needs: the Google Drive, Google Picker, Photos Library and Photos Picker APIs turned on; an OAuth client of type Web application with the origins `https://ailona.io`, `https://lumapixel.ailona.io` and `https://lumaroom.ailona.io`; and an API key limited to those websites and to the Picker and Drive APIs. Scopes: `drive.file`, `photospicker.mediaitems.readonly`, `photoslibrary.appendonly`, `photoslibrary.readonly.appcreateddata`.
 
 Never put an OAuth client *secret* here; this sign-in does not use one.
