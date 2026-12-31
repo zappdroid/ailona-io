@@ -3,17 +3,38 @@ import { outSize, norm } from './gl.js?v=202612302126';
 import { withExif } from './exif.js?v=202612302126';
 const blobOf = (c, type, q) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('This browser could not write the file. Try a smaller size.')), type, q));
 export async function renderFile(R, p, src, o) {
-  const e = norm(p.edits); if (o.sharpen) e.shp = Math.min(150, e.shp + 22);
-  const [ow, oh] = outSize(p, e), k = o.long ? Math.min(1, o.long / Math.max(ow, oh)) : 1, W = Math.max(1, Math.round(ow * k)), H = Math.max(1, Math.round(oh * k));
+  const e = norm(p.edits); if (o.sharpen) e.shp = Math.min(150, e.shp + +o.sharpen);
+  const [ow, oh] = outSize(p, e), k = o.long ? Math.min(1, o.long / Math.max(ow, oh)) : 1, [W, H] = o.size || [Math.max(1, Math.round(ow * k)), Math.max(1, Math.round(oh * k))];
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); if (!g) throw new Error('Not enough memory for this size.');
   g.fillStyle = '#fff'; if (o.type === 'image/jpeg') g.fillRect(0, 0, W, H);
   const T = Math.min(2048, R.max);
   for (let y = 0; y < H; y += T) for (let x = 0; x < W; x += T) { const w = Math.min(T, W - x), h = Math.min(T, H - y); g.drawImage(R.draw(src, p, e, w, h, [x / W, y / H, w / W, h / H]), 0, 0, w, h, x, y, w, h); }
-  if (o.mark) { const s = Math.max(12, Math.round(Math.max(W, H) * .018)); g.font = `600 ${s}px "Space Grotesk", system-ui, sans-serif`; g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = s * .35; g.fillStyle = 'rgba(255,255,255,.82)'; g.fillText(o.mark, W - s * 1.1, H - s * 1.1, W - s * 2.2); }
-  let b = await blobOf(c, o.type, o.quality); c.width = c.height = 1;
+  if (o.mark) drawMark(g, W, H, o.mark);
+  if (/tiff|photoshop/.test(o.type)) { const d = g.getImageData(0, 0, W, H).data; c.width = c.height = 1; return o.type === 'image/tiff' ? tiff(d, W, H, o.dpi || 300) : psd(d, W, H, o.dpi || 300); }
+  let b = await blobOf(c, o.type, o.quality); if (o.limit && b.size > o.limit - 3000) { let lo = .05, hi = o.quality, best = null; for (let i = 0; i < 7; i++) { const q = (lo + hi) / 2, t = await blobOf(c, o.type, q); if (t.size <= o.limit - 3000) { best = t; lo = q; } else hi = q; } b = best || await blobOf(c, o.type, .05); } c.width = c.height = 1;
   if (b.type !== o.type) throw new Error('This browser can’t write that format. Choose JPEG.');
+  if (o.dpi) b = await setDpi(b, o.type, o.dpi);
   if (o.type === 'image/jpeg' && o.meta !== 'none') b = await withExif(b, p, o.meta === 'all');
   return b;
+}
+/* text or a logo; size is its width as a share of the photo's long edge */
+function drawMark(g, W, H, m) {
+  const L = Math.max(W, H), pad = L * .02, room = W - pad * 2; let w = Math.min(room, L * m.size), h; if (m.img) { h = w * m.img.height / m.img.width; if (h > H * .8) { w *= H * .8 / h; h = H * .8; } } else { g.font = '600 100px "Space Grotesk", system-ui, sans-serif'; h = w / g.measureText(m.text).width * 100; if (h > H * .5) { w *= H * .5 / h; h = H * .5; } }
+  const x = m.pos[1] === 'l' ? pad : m.pos[1] === 'r' ? W - pad - w : (W - w) / 2, y = m.pos[0] === 't' ? pad : m.pos[0] === 'b' ? H - pad - h : (H - h) / 2; g.globalAlpha = m.op; if (m.img) g.drawImage(m.img, x, y, w, h); else { g.font = `600 ${h}px "Space Grotesk", system-ui, sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = h * .25; g.fillStyle = '#fff'; g.fillText(m.text, x, y + h / 2); g.shadowBlur = 0; } g.globalAlpha = 1;
+}
+/* print resolution, stored in the file header */
+async function setDpi(b, type, dpi) {
+  if (type === 'image/jpeg') { const u = new Uint8Array(await b.slice(0, 20).arrayBuffer()); if (u[2] !== 0xff || u[3] !== 0xe0) return b; u[13] = 1; u[14] = u[16] = dpi >> 8; u[15] = u[17] = dpi & 255; return new Blob([u, b.slice(20)], { type }); }
+  if (type === 'image/png') { const u = new Uint8Array(21), v = new DataView(u.buffer), m = Math.round(dpi / .0254); v.setUint32(0, 9); u.set([112, 72, 89, 115], 4); v.setUint32(8, m); v.setUint32(12, m); u[16] = 1; v.setUint32(17, crc(u.subarray(4, 17))); return new Blob([b.slice(0, 33), u, b.slice(33)], { type }); } return b;
+}
+function tiff(d, W, H, dpi) {
+  const n = W * H, T = [[256, 4, 1, W], [257, 4, 1, H], [258, 3, 3, 0], [259, 3, 1, 1], [262, 3, 1, 2], [273, 4, 1, 0], [277, 3, 1, 3], [278, 4, 1, H], [279, 4, 1, n * 3], [282, 5, 1, 0], [283, 5, 1, 0], [296, 3, 1, 2]], ext = 8 + 2 + T.length * 12 + 4, data = ext + 24, v = new DataView(new ArrayBuffer(data)), px = new Uint8Array(n * 3); T[2][3] = ext; T[5][3] = data; T[9][3] = ext + 8; T[10][3] = ext + 16;
+  v.setUint16(0, 0x4949); v.setUint16(2, 42, true); v.setUint32(4, 8, true); v.setUint16(8, T.length, true); T.forEach(([t, y, c, x], i) => { const o = 10 + i * 12; v.setUint16(o, t, true); v.setUint16(o + 2, y, true); v.setUint32(o + 4, c, true); if (y === 3 && c === 1) v.setUint16(o + 8, x, true); else v.setUint32(o + 8, x, true); }); for (let i = 0; i < 3; i++) v.setUint16(ext + i * 2, 8, true); for (const o of [8, 16]) { v.setUint32(ext + o, dpi, true); v.setUint32(ext + o + 4, 1, true); }
+  for (let i = 0, j = 0; i < n * 4; i += 4) { px[j++] = d[i]; px[j++] = d[i + 1]; px[j++] = d[i + 2]; } return new Blob([v.buffer, px], { type: 'image/tiff' });
+}
+function psd(d, W, H, dpi) {
+  const n = W * H, v = new DataView(new ArrayBuffer(26 + 4 + 4 + 28 + 4 + 2)), px = new Uint8Array(n * 3); v.setUint32(0, 0x38425053); v.setUint16(4, 1); v.setUint16(12, 3); v.setUint32(14, H); v.setUint32(18, W); v.setUint16(22, 8); v.setUint16(24, 3); v.setUint32(30, 28); v.setUint32(34, 0x3842494d); v.setUint16(38, 1005); v.setUint32(42, 16); v.setUint32(46, dpi * 65536); v.setUint16(50, 1); v.setUint16(52, 1); v.setUint32(54, dpi * 65536); v.setUint16(58, 1); v.setUint16(60, 1);
+  for (let c = 0; c < 3; c++) for (let i = 0; i < n; i++) px[c * n + i] = d[i * 4 + c]; return new Blob([v.buffer, px], { type: 'image/vnd.adobe.photoshop' });
 }
 let T; const crc = u => { T ||= Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ n >>> 1 : n >>> 1; return n; }); let c = -1; for (let i = 0; i < u.length; i++) c = T[(c ^ u[i]) & 255] ^ c >>> 8; return (c ^ -1) >>> 0; };
 export async function zip(files) {

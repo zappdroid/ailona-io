@@ -96,7 +96,7 @@ const PREP = HEAD + `uniform sampler2D u_t; uniform float u_sc; void main(){ vec
 const BLUR = HEAD + `uniform sampler2D u_t; uniform vec2 u_d; uniform float u_s; void main(){ vec4 s=vec4(0.); float w=0.; for(int i=-14;i<=14;i++){ float f=float(i),g=exp(-f*f/(2.*u_s*u_s)); s+=texture(u_t,v+u_d*f)*g; w+=g; } o_=s/w; }`;
 const MAIN = HEAD + `
 uniform sampler2D u_t,u_b1,u_b2,u_cv;
-precision highp sampler3D; uniform sampler3D u_l3; uniform sampler2D u_A,u_B,u_C,u_D,u_O; uniform mat3 u_G; uniform float u_sc,u_lin,u_lq[5],u_lqa,u_lga,u_tc; uniform vec3 u_lg,u_tr,u_tb; uniform float u_bend,u_L,u_lv,u_lut,u_slice,u_pf,u_mk,u_ov,u_caon,u_shr,u_shd,u_nrd,u_nrk,u_nrcd,u_nrcs,u_vrnd,u_vhi,u_grr; uniform vec2 u_ca,u_iso;
+precision highp sampler3D; uniform sampler3D u_l3; uniform sampler2D u_A,u_B,u_C,u_D,u_O; uniform mat3 u_G; uniform float u_sc,u_lin,u_lq[5],u_lqa,u_lga,u_tc; uniform vec3 u_oc,u_lg,u_tr,u_tb; uniform float u_bend,u_L,u_lv,u_lut,u_slice,u_pf,u_mk,u_ov,u_caon,u_shr,u_shd,u_nrd,u_nrk,u_nrcd,u_nrcs,u_vrnd,u_vhi,u_grr; uniform vec2 u_ca,u_iso;
 uniform vec4 u_view,u_crop,u_m; uniform vec2 u_frame,u_cs,u_px,u_asp;
 uniform vec3 u_wb; uniform float u_exp,u_con,u_hi,u_sh,u_wh,u_bl,u_tex,u_cla,u_deh,u_vib,u_sat,u_bw,u_hasc,u_hash;
 uniform vec3 u_hsl[8]; uniform float u_hue[9]; uniform vec3 u_g1,u_g2,u_g3,u_gl; uniform float u_gbal,u_hasg;
@@ -166,7 +166,7 @@ void main(){
   if(u_vig!=0.){ vec2 q=abs(o-.5)*2.*mix(vec2(1.),u_asp,clamp(.35+u_vrnd*.65,0.,1.)); float n=u_vrnd<0.?2.-u_vrnd*7.:2.; float d=pow(pow(q.x,n)+pow(q.y,n),1./n)/pow(2.,1./n),f=.08+u_vfea*.6,mid=.25+u_vmid*.75,w=smoothstep(mid-f*.6,mid+f*.8,d); if(u_vig<0.) w*=1.-u_vhi*smoothstep(.55,.95,L(c)); c=u_vig<0.?c*(1.+u_vig*w*.92):mix(c,vec3(1.),u_vig*w*.85); }
   if(u_grn>0.){ vec2 q=o*u_asp*mix(1900.,620.,u_grs); float n=noise(q)+.6*noise(q*2.1+7.)-.8; n*=mix(1.,.25+1.5*noise(q*.21+3.),u_grr); float g=L(c); c+=n*u_grn*.32*(.35+.65*(1.-pow(abs(2.*g-1.),2.))); }
   if(u_lut>0.){ o_=vec4(clamp(c,0.,1.),1.); return; }
-  if(u_ov>0.) c=mix(c,vec3(.95,.12,.2),texture(u_O,uv).r*.55);
+  if(u_ov>0.) c=mix(c,u_oc,texture(u_O,uv).r*.55);
   c=clamp(c,0.,1.); c+=(hash(gl_FragCoord.xy)-.5)/255.;
   if(u_clip>0.){ if(max(c.r,max(c.g,c.b))>=.996) c=vec3(1.,.18,.18); else if(max(c.r,max(c.g,c.b))<=.006) c=vec3(.15,.35,1.); }
   o_=vec4(clamp(c,0.,1.),1.);
@@ -274,7 +274,7 @@ export class Engine {
   setup(s, p, e, view, o) {
     const gl = this.gl, P = this.main, f = (n, x) => gl.uniform1f(this.loc(P, n), x), lut = o.before || o.lut ? null : this.profile(e.pf.id), mk = !o.lut && !o.before && (e.masks.some(m => m.on !== 0) || o.show); if (!o.lut && !o.before) s = this.healed(s, p, e); if (mk) this.maps(p, e, o.show || '');
     const Q = mk ? this.mk.t : [0, 0, 0, 0, 0].map(() => this.blank); [s.t, s.b1, s.b2, this.curve].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_3D, lut || this.dummy3); Q.forEach((t, i) => { gl.activeTexture(gl.TEXTURE5 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.useProgram(P.p); f('u_up', 0); ['u_t', 'u_b1', 'u_b2', 'u_cv', 'u_l3', 'u_A', 'u_B', 'u_C', 'u_D', 'u_O'].forEach((n, i) => gl.uniform1i(this.loc(P, n), i));
-    f('u_pf', lut ? e.pf.a / 100 : 0); f('u_mk', mk ? 1 : 0); f('u_ov', o.show && o.overlay ? 1 : 0); f('u_lut', o.lut || 0); f('u_slice', o.slice || 0);
+    gl.uniform3fv(this.loc(P, 'u_oc'), this.oc || [.95, .12, .2]); f('u_pf', lut ? e.pf.a / 100 : 0); f('u_mk', mk ? 1 : 0); f('u_ov', o.show && o.overlay ? 1 : 0); f('u_lut', o.lut || 0); f('u_slice', o.slice || 0);
     const id = JSON.stringify([e.curve, e.pc]), plain = id === PLAIN;
     if (!plain && id !== this.curveKey) { const [m0, r, g, b] = ['m', 'r', 'g', 'b'].map(k => curveFn(e.curve[k])), rg = regionFn(e.pc), m = x => m0(rg(x)), d = new Float32Array(1024); for (let i = 0; i < 256; i++) { const x = m(i / 255); d.set([r(x), g(x), b(x), 1], i * 4); }
       gl.activeTexture(gl.TEXTURE3); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 256, 1, 0, gl.RGBA, gl.FLOAT, d); this.curveKey = id; }

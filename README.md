@@ -58,6 +58,7 @@ Changes to `deploy/docker-compose.yml` itself (such as a new container) are the 
 |---|---|
 | `js/app.js` | library, develop panels, crop, compare, survey, shortcuts |
 | `js/gl.js` | the develop engine: edit defaults, crop geometry, shaders |
+| `js/exporter.js` | export window, presets, batch export |
 | `js/exif.js` | camera data, the JPEG preview inside RAW files, metadata written on export |
 | `js/tools.js` | healing brush, brush, gradients, guides on the photo |
 | `js/upright.js` | finds straight lines and solves perspective, measures colour fringing |

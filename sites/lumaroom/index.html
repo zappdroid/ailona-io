@@ -24,6 +24,7 @@
   <span class="grow"></span>
   <button class="ib" data-act="undo" data-ic="undo" title="Undo (Ctrl+Z)"></button>
   <button class="ib" data-act="redo" data-ic="redo" title="Redo (Ctrl+Shift+Z)"></button>
+  <button class="ib hide-m" data-act="layout" data-ic="panel" title="Show, hide or reset panels"></button>
   <button class="ib hide-m" data-act="prefs" data-ic="gear" title="Preferences"></button>
   <button class="ib hide-m" data-act="help" data-ic="keys" title="Shortcuts (?)"></button>
   <button class="ib hide-m" data-act="theme" data-ic="moon" title="Light or dark"></button>
@@ -33,10 +34,13 @@
 <main>
   <aside id="left" class="panel" aria-label="Catalog"></aside>
   <section id="center">
+    <div class="rz" data-rz="l" title="Drag to resize"></div><div class="rz" data-rz="r" title="Drag to resize"></div><div class="rz" data-rz="s" title="Drag to resize"></div><div class="rz" data-rz="d" title="Drag to resize"></div>
+    <button class="edge" data-act="lay" data-v="noL" title="Hide or show the left panel (F7)" aria-label="Hide or show the left panel"></button><button class="edge" data-act="lay" data-v="noR" title="Hide or show the right panel (F8)" aria-label="Hide or show the right panel"></button><button class="edge" data-act="lay" data-v="notop" title="Show the top bar (F5)" aria-label="Show the top bar"></button><button class="edge" data-act="lay" data-v="strip" title="Show the filmstrip (F6)" aria-label="Show the filmstrip"></button>
     <div id="filter"></div>
     <div id="stage">
       <div id="grid" tabindex="0" aria-label="Photos"></div>
       <div id="loupe" hidden><canvas id="cv"></canvas><video id="vid" controls playsinline hidden></video><svg id="tool" hidden></svg><div id="info"></div><div id="tagb" hidden>Before</div><div id="cropbox" hidden></div><div id="wait" hidden>Loading photo…</div></div>
+      <div id="refb" hidden><canvas></canvas><span></span></div>
       <div id="compare" hidden></div>
       <div id="survey" hidden></div>
       <div id="people" hidden></div>
