@@ -12,6 +12,7 @@ for f in glob.glob(f'{root}/lumapdf/js/*.js') + glob.glob(f'{root}/lumamotion/js
 for f in glob.glob(f'{root}/**/index.html', recursive=True):
     s = open(f).read()
     t = re.sub(r'/_shared/nav\.(css|js)(\?v=[^"]*)?"', rf'/_shared/nav.\1?v={V}"', s)
+    t = re.sub(r'/_shared/google\.js(\?v=[^"]*)?"', rf'/_shared/google.js?v={V}"', t)
     t = re.sub(r'(href="(?:\.\./)?css/(?:app|esign)\.css|src="(?:\.\./)?js/(?:app|signpage)\.js)(\?v=[^"]*)?"', rf'\1?v={V}"', t)
     if t != s: open(f, 'w').write(t); n += 1
 print(f'version {V}: {n} files stamped')

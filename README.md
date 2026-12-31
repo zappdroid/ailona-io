@@ -99,3 +99,11 @@ One private setting lives in the Hostinger project's environment, never in this 
 Sign-in codes are sent by the VPS itself as `login@ailona.io` (`mailer.py`). The domain's DNS at GoDaddy needs the TXT records the service prints in its log at start.
 
 After each start the service tests itself (a 1080p render and a spoken sentence). Results: https://lumamotion.ailona.io/api/motion/health
+
+## Google Drive and Google Photos (LumaPixel)
+
+`sites/shared/google.js` signs in, opens Google's own file window, and uploads. It needs two public values at the top of that file: `clientId` and `apiKey`. While they are empty, the Google menu items explain that setup is missing.
+
+In Google Cloud, one project needs: the Google Drive, Google Picker, Photos Library and Photos Picker APIs turned on; an OAuth client of type Web application with the origins `https://ailona.io` and `https://lumapixel.ailona.io`; and an API key limited to those websites and to the Picker and Drive APIs. Scopes: `drive.file`, `photospicker.mediaitems.readonly`, `photoslibrary.appendonly`, `photoslibrary.readonly.appcreateddata`.
+
+Never put an OAuth client *secret* here; this sign-in does not use one.
