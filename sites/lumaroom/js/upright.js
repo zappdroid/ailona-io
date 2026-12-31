@@ -1,5 +1,5 @@
 /* Finds straight edges in a photo and works out the perspective change that makes them stand up straight. Also measures colour fringing. */
-import { mapper, at3, upM, norm } from './gl.js?v=202612302126';
+import { mapper, at3, upM, norm } from './gl.js?v=202612311851';
 function gray(img, long) { const k = Math.min(1, long / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h); return { w, h, d: g.getImageData(0, 0, w, h).data }; }
 export function findLines(img) {
   const { w, h, d } = gray(img, 760), Y = new Float32Array(w * h), A = new Float32Array(w * h), M = new Float32Array(w * h), used = new Uint8Array(w * h);

@@ -2,7 +2,7 @@
    and only work on the web addresses allowed in Google Cloud (see README, "Google Drive and Google Photos").
    Sign-in tokens stay in this page's memory and are never stored. */
 window.AilonaGoogle = (() => {
-  const cfg = Object.assign({ clientId: '', apiKey: '' }, window.AILONA_GOOGLE), A = 'https://www.googleapis.com/auth/';
+  const cfg = Object.assign({ clientId: '832704889089-du17qhqpmuse091v0b386rg0v9acb734.apps.googleusercontent.com', apiKey: 'AIzaSyBTuiF8iY9DKzNust0zynjtQCUxTU709i0' }, window.AILONA_GOOGLE), A = 'https://www.googleapis.com/auth/';
   const SC = { drive: A + 'drive.file', pick: A + 'photospicker.mediaitems.readonly', photos: A + 'photoslibrary.appendonly ' + A + 'photoslibrary.readonly.appcreateddata' };
   const tok = {}; let gis, pick;
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.async = true; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('Google could not be reached. Check your connection or ad blocker.')); }; document.head.append(s); });

@@ -1,6 +1,6 @@
 /* The Export window: settings, saved presets, and batch export (every photo × every ticked preset). */
-import { outSize, norm } from './gl.js?v=202612302126';
-import { renderFile, zip, save, writeXmp } from './export.js?v=202612302126';
+import { outSize, norm } from './gl.js?v=202612311851';
+import { renderFile, zip, save, writeXmp } from './export.js?v=202612311851';
 const TYPES = [['image/jpeg', 'JPEG'], ['image/png', 'PNG'], ['image/webp', 'WebP'], ['image/tiff', 'TIFF, for print and archives'], ['image/vnd.adobe.photoshop', 'PSD, one layer'], ['original', 'Original file and .xmp settings']], EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/tiff': 'tif', 'image/vnd.adobe.photoshop': 'psd' };
 const SIZES = [['full', 'Full size'], ['long', 'Long edge'], ['short', 'Short edge'], ['wh', 'Width and height'], ['mp', 'Megapixels'], ['pct', 'Percentage']], NAMES = [['name', 'File name'], ['custom', 'Custom text and number'], ['namenum', 'File name and number'], ['customname', 'Custom text and file name'], ['datename', 'Date and file name'], ['xofy', 'Custom text, 1 of 12']];
 const POS = [['br', 'Bottom right'], ['bl', 'Bottom left'], ['bc', 'Bottom centre'], ['tr', 'Top right'], ['tl', 'Top left'], ['tc', 'Top centre'], ['mc', 'Centre']], SHARP = { screen: [12, 22, 34], matte: [20, 34, 48], glossy: [16, 28, 42] };

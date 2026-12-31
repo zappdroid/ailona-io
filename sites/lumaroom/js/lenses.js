@@ -1,7 +1,7 @@
 /* Automatic lens corrections. The calibration data is the open Lensfun database; it loads the first time it is needed. */
 let db, wait;
 export const ready = () => !!db;
-export const load = () => wait ||= import('../vendor/lensfun/lenses.js?v=202612302126').then(m => db = m.default).catch(e => { wait = null; throw e; });
+export const load = () => wait ||= import('../vendor/lensfun/lenses.js?v=202612311851').then(m => db = m.default).catch(e => { wait = null; throw e; });
 export const all = () => db.lenses;
 const low = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
 const MAKER = /\b(nikon|canon|sony|carl zeiss|zeiss|sigma|tamron|tokina|samyang|rokinon|pentax|smc|olympus|om system|panasonic|lumix|fujifilm|fujinon|leica|voigtlander|corporation|imaging corp\.?|ltd|co\.?)\b/g;

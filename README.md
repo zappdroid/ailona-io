@@ -103,7 +103,7 @@ After each start the service tests itself (a 1080p render and a spoken sentence)
 
 ## Google Drive and Google Photos (LumaPixel and LumaRoom)
 
-`sites/shared/google.js` signs in, opens Google's own file window, and uploads. It needs two public values at the top of that file: `clientId` and `apiKey`. While they are empty, the Google menu items explain that setup is missing.
+`sites/shared/google.js` signs in, opens Google's own file window, and uploads. It needs two public values at the top of that file: `clientId` and `apiKey`. They belong to the Google Cloud project `ailona`. If they are emptied, the Google menu items explain that setup is missing.
 
 In Google Cloud, one project needs: the Google Drive, Google Picker, Photos Library and Photos Picker APIs turned on; an OAuth client of type Web application with the origins `https://ailona.io`, `https://lumapixel.ailona.io` and `https://lumaroom.ailona.io`; and an API key limited to those websites and to the Picker and Drive APIs. Scopes: `drive.file`, `photospicker.mediaitems.readonly`, `photoslibrary.appendonly`, `photoslibrary.readonly.appcreateddata`.
 
